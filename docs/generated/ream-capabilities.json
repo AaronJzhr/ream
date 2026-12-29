@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "tool": "Ream",
-  "baseline": "v0.11.1",
+  "baseline": "v0.12.0",
   "generatedFrom": "src/lib/uiSchemaData.ts",
   "regenerate": "npm run ai:resources",
   "aiBundle": "docs/generated/ream-ai-context.md",
@@ -27,7 +27,7 @@
       "id": "declarative",
       "name": "声明式 UI",
       "fence": "ream-ui",
-      "description": "同一围栏块里写 { \"type\": \"card\", ... } 的受限 JSON；由宿主 React 用 --ui-* 设计 token 渲染；包含基础 UI 节点、复合节点（tabs/accordion/table/quiz）与 12 种 SVG 绘图节点（svg / svg-rect / svg-circle / svg-ellipse / svg-line / svg-polyline / svg-polygon / svg-path / svg-text / svg-g / svg-arrow / svg-grid；svg 子节点也接受 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid 别名）；图形属性支持状态绑定、rotate 旋转、主题变量与白名单动作，SVG 属性/范围严格校验（禁止 script/foreignObject/href/外部资源/任意事件）"
+      "description": "同一围栏块里写 { \"type\": \"card\", ... } 的受限 JSON；由宿主 React 用 --ui-* 设计 token 渲染；包含基础 UI、复合节点（tabs/accordion/table/quiz）、12 种 SVG 绘图节点（svg / svg-rect / svg-circle / svg-ellipse / svg-line / svg-polyline / svg-polygon / svg-path / svg-text / svg-g / svg-arrow / svg-grid；svg 子节点也接受 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid 别名）与 repeat 循环；支持受限表达式、derived 派生状态、timers 定时器、tick 单步、transition 过渡、drag 拖拽、onHover/onHoverOut、svg zoom 滚轮缩放；图形属性与动作值支持状态/表达式绑定，SVG 属性/范围严格校验（禁止 script/foreignObject/href/外部资源/任意事件）"
     },
     {
       "id": "local-html",
@@ -77,9 +77,10 @@
       "svg-text",
       "svg-g",
       "svg-arrow",
-      "svg-grid"
+      "svg-grid",
+      "repeat"
     ],
-    "nodeCount": 37,
+    "nodeCount": 38,
     "nodes": [
       {
         "type": "card",
@@ -814,7 +815,7 @@
           {
             "name": "rows",
             "kind": "any",
-            "description": "二维数组，每行单元格为字符串/数字/布尔或状态绑定文本对象"
+            "description": "二维数组（每行单元格为字符串/数字/布尔或状态绑定文本对象），或数据绑定对象 { state: \"rows\" } / { expr: \"[[...]]\" }（表达式也可返回二维数组）"
           },
           {
             "name": "caption",
@@ -875,9 +876,14 @@
             "description": "默认 \"xMidYMid meet\"；可选 none / xMidYMid meet / xMinYMin slice 等"
           },
           {
+            "name": "zoom",
+            "kind": "any",
+            "description": "可选：滚轮缩放配置 { state: 数字状态键, min?: 0.05–20（默认0.5）, max?: 0.05–20（默认4）, step?: 0.01–5（默认0.2） }；滚轮时修改 state，容器以 viewBox 中心缩放"
+          },
+          {
             "name": "children",
             "kind": "nodes",
-            "description": "SVG 子节点数组（只能是 svg-* 图形节点或容器内别名）",
+            "description": "SVG 子节点数组（只能是 svg-* 图形节点、repeat 循环或容器内别名；repeat 的 template 只能是 svg-* 节点）",
             "required": true
           }
         ]
@@ -920,17 +926,17 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色（同 fill 规则），支持状态绑定"
+            "description": "描边色（同 fill 规则），支持状态/表达式绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽 0–100，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态/表达式绑定"
           },
           {
             "name": "strokeDasharray",
@@ -950,17 +956,17 @@
           {
             "name": "opacity",
             "kind": "any",
-            "description": "整体透明度 0–1，数字或状态绑定"
+            "description": "整体透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "fillOpacity",
             "kind": "any",
-            "description": "填充透明度 0–1，数字或状态绑定"
+            "description": "填充透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "strokeOpacity",
             "kind": "any",
-            "description": "描边透明度 0–1，数字或状态绑定"
+            "description": "描边透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "transform",
@@ -970,22 +976,42 @@
           {
             "name": "rotate",
             "kind": "any",
-            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+            "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
           },
           {
             "name": "rotateX",
             "kind": "any",
-            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 x（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
           },
           {
             "name": "rotateY",
             "kind": "any",
-            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "transition",
+            "kind": "any",
+            "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          },
+          {
+            "name": "drag",
+            "kind": "any",
+            "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          },
+          {
+            "name": "onHover",
+            "kind": "actions",
+            "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          },
+          {
+            "name": "onHoverOut",
+            "kind": "actions",
+            "description": "可选：指针移出图形时执行白名单动作"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -1012,17 +1038,17 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色（同 fill 规则），支持状态绑定"
+            "description": "描边色（同 fill 规则），支持状态/表达式绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽 0–100，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态/表达式绑定"
           },
           {
             "name": "strokeDasharray",
@@ -1042,17 +1068,17 @@
           {
             "name": "opacity",
             "kind": "any",
-            "description": "整体透明度 0–1，数字或状态绑定"
+            "description": "整体透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "fillOpacity",
             "kind": "any",
-            "description": "填充透明度 0–1，数字或状态绑定"
+            "description": "填充透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "strokeOpacity",
             "kind": "any",
-            "description": "描边透明度 0–1，数字或状态绑定"
+            "description": "描边透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "transform",
@@ -1062,22 +1088,42 @@
           {
             "name": "rotate",
             "kind": "any",
-            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+            "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
           },
           {
             "name": "rotateX",
             "kind": "any",
-            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 x（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
           },
           {
             "name": "rotateY",
             "kind": "any",
-            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "transition",
+            "kind": "any",
+            "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          },
+          {
+            "name": "drag",
+            "kind": "any",
+            "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          },
+          {
+            "name": "onHover",
+            "kind": "actions",
+            "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          },
+          {
+            "name": "onHoverOut",
+            "kind": "actions",
+            "description": "可选：指针移出图形时执行白名单动作"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -1109,17 +1155,17 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色（同 fill 规则），支持状态绑定"
+            "description": "描边色（同 fill 规则），支持状态/表达式绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽 0–100，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态/表达式绑定"
           },
           {
             "name": "strokeDasharray",
@@ -1139,17 +1185,17 @@
           {
             "name": "opacity",
             "kind": "any",
-            "description": "整体透明度 0–1，数字或状态绑定"
+            "description": "整体透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "fillOpacity",
             "kind": "any",
-            "description": "填充透明度 0–1，数字或状态绑定"
+            "description": "填充透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "strokeOpacity",
             "kind": "any",
-            "description": "描边透明度 0–1，数字或状态绑定"
+            "description": "描边透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "transform",
@@ -1159,22 +1205,42 @@
           {
             "name": "rotate",
             "kind": "any",
-            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+            "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
           },
           {
             "name": "rotateX",
             "kind": "any",
-            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 x（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
           },
           {
             "name": "rotateY",
             "kind": "any",
-            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "transition",
+            "kind": "any",
+            "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          },
+          {
+            "name": "drag",
+            "kind": "any",
+            "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          },
+          {
+            "name": "onHover",
+            "kind": "actions",
+            "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          },
+          {
+            "name": "onHoverOut",
+            "kind": "actions",
+            "description": "可选：指针移出图形时执行白名单动作"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -1206,17 +1272,17 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色（同 fill 规则），支持状态绑定"
+            "description": "描边色（同 fill 规则），支持状态/表达式绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽 0–100，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态/表达式绑定"
           },
           {
             "name": "strokeDasharray",
@@ -1236,17 +1302,17 @@
           {
             "name": "opacity",
             "kind": "any",
-            "description": "整体透明度 0–1，数字或状态绑定"
+            "description": "整体透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "fillOpacity",
             "kind": "any",
-            "description": "填充透明度 0–1，数字或状态绑定"
+            "description": "填充透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "strokeOpacity",
             "kind": "any",
-            "description": "描边透明度 0–1，数字或状态绑定"
+            "description": "描边透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "transform",
@@ -1256,22 +1322,42 @@
           {
             "name": "rotate",
             "kind": "any",
-            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+            "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
           },
           {
             "name": "rotateX",
             "kind": "any",
-            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 x（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
           },
           {
             "name": "rotateY",
             "kind": "any",
-            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "transition",
+            "kind": "any",
+            "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          },
+          {
+            "name": "drag",
+            "kind": "any",
+            "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          },
+          {
+            "name": "onHover",
+            "kind": "actions",
+            "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          },
+          {
+            "name": "onHoverOut",
+            "kind": "actions",
+            "description": "可选：指针移出图形时执行白名单动作"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -1289,17 +1375,17 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色（同 fill 规则），支持状态绑定"
+            "description": "描边色（同 fill 规则），支持状态/表达式绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽 0–100，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态/表达式绑定"
           },
           {
             "name": "strokeDasharray",
@@ -1319,17 +1405,17 @@
           {
             "name": "opacity",
             "kind": "any",
-            "description": "整体透明度 0–1，数字或状态绑定"
+            "description": "整体透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "fillOpacity",
             "kind": "any",
-            "description": "填充透明度 0–1，数字或状态绑定"
+            "description": "填充透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "strokeOpacity",
             "kind": "any",
-            "description": "描边透明度 0–1，数字或状态绑定"
+            "description": "描边透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "transform",
@@ -1339,22 +1425,42 @@
           {
             "name": "rotate",
             "kind": "any",
-            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+            "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
           },
           {
             "name": "rotateX",
             "kind": "any",
-            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 x（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
           },
           {
             "name": "rotateY",
             "kind": "any",
-            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "transition",
+            "kind": "any",
+            "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          },
+          {
+            "name": "drag",
+            "kind": "any",
+            "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          },
+          {
+            "name": "onHover",
+            "kind": "actions",
+            "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          },
+          {
+            "name": "onHoverOut",
+            "kind": "actions",
+            "description": "可选：指针移出图形时执行白名单动作"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -1372,17 +1478,17 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色（同 fill 规则），支持状态绑定"
+            "description": "描边色（同 fill 规则），支持状态/表达式绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽 0–100，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态/表达式绑定"
           },
           {
             "name": "strokeDasharray",
@@ -1402,17 +1508,17 @@
           {
             "name": "opacity",
             "kind": "any",
-            "description": "整体透明度 0–1，数字或状态绑定"
+            "description": "整体透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "fillOpacity",
             "kind": "any",
-            "description": "填充透明度 0–1，数字或状态绑定"
+            "description": "填充透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "strokeOpacity",
             "kind": "any",
-            "description": "描边透明度 0–1，数字或状态绑定"
+            "description": "描边透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "transform",
@@ -1422,22 +1528,42 @@
           {
             "name": "rotate",
             "kind": "any",
-            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+            "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
           },
           {
             "name": "rotateX",
             "kind": "any",
-            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 x（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
           },
           {
             "name": "rotateY",
             "kind": "any",
-            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "transition",
+            "kind": "any",
+            "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          },
+          {
+            "name": "drag",
+            "kind": "any",
+            "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          },
+          {
+            "name": "onHover",
+            "kind": "actions",
+            "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          },
+          {
+            "name": "onHoverOut",
+            "kind": "actions",
+            "description": "可选：指针移出图形时执行白名单动作"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -1455,17 +1581,17 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色（同 fill 规则），支持状态绑定"
+            "description": "描边色（同 fill 规则），支持状态/表达式绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽 0–100，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态/表达式绑定"
           },
           {
             "name": "strokeDasharray",
@@ -1485,17 +1611,17 @@
           {
             "name": "opacity",
             "kind": "any",
-            "description": "整体透明度 0–1，数字或状态绑定"
+            "description": "整体透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "fillOpacity",
             "kind": "any",
-            "description": "填充透明度 0–1，数字或状态绑定"
+            "description": "填充透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "strokeOpacity",
             "kind": "any",
-            "description": "描边透明度 0–1，数字或状态绑定"
+            "description": "描边透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "transform",
@@ -1505,22 +1631,42 @@
           {
             "name": "rotate",
             "kind": "any",
-            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+            "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
           },
           {
             "name": "rotateX",
             "kind": "any",
-            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 x（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
           },
           {
             "name": "rotateY",
             "kind": "any",
-            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "transition",
+            "kind": "any",
+            "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          },
+          {
+            "name": "drag",
+            "kind": "any",
+            "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          },
+          {
+            "name": "onHover",
+            "kind": "actions",
+            "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          },
+          {
+            "name": "onHoverOut",
+            "kind": "actions",
+            "description": "可选：指针移出图形时执行白名单动作"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -1573,17 +1719,17 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色（同 fill 规则），支持状态绑定"
+            "description": "描边色（同 fill 规则），支持状态/表达式绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽 0–100，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态/表达式绑定"
           },
           {
             "name": "strokeDasharray",
@@ -1603,17 +1749,17 @@
           {
             "name": "opacity",
             "kind": "any",
-            "description": "整体透明度 0–1，数字或状态绑定"
+            "description": "整体透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "fillOpacity",
             "kind": "any",
-            "description": "填充透明度 0–1，数字或状态绑定"
+            "description": "填充透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "strokeOpacity",
             "kind": "any",
-            "description": "描边透明度 0–1，数字或状态绑定"
+            "description": "描边透明度 0–1，数字或状态/表达式绑定"
           },
           {
             "name": "transform",
@@ -1623,22 +1769,42 @@
           {
             "name": "rotate",
             "kind": "any",
-            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+            "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
           },
           {
             "name": "rotateX",
             "kind": "any",
-            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 x（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
           },
           {
             "name": "rotateY",
             "kind": "any",
-            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
+            "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "transition",
+            "kind": "any",
+            "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          },
+          {
+            "name": "drag",
+            "kind": "any",
+            "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          },
+          {
+            "name": "onHover",
+            "kind": "actions",
+            "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          },
+          {
+            "name": "onHoverOut",
+            "kind": "actions",
+            "description": "可选：指针移出图形时执行白名单动作"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -1702,6 +1868,26 @@
             "name": "onClick",
             "kind": "actions",
             "description": "可选：点击整组执行白名单动作"
+          },
+          {
+            "name": "onHover",
+            "kind": "actions",
+            "description": "可选：指针移入整组时执行白名单动作"
+          },
+          {
+            "name": "onHoverOut",
+            "kind": "actions",
+            "description": "可选：指针移出整组时执行白名单动作"
+          },
+          {
+            "name": "transition",
+            "kind": "any",
+            "description": "可选：CSS 过渡动画对象 { duration, easing?, delay?, properties? }"
+          },
+          {
+            "name": "drag",
+            "kind": "any",
+            "description": "可选：受控拖拽对象 { state, axis?: \"x\"|\"y\", min?, max?, step?, speed? }"
           }
         ]
       },
@@ -1788,7 +1974,27 @@
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选点击动作（白名单 set/toggle/add/reset）"
+            "description": "可选点击动作（白名单 set/toggle/add/reset/tick）"
+          },
+          {
+            "name": "onHover",
+            "kind": "actions",
+            "description": "可选：指针移入时执行白名单动作"
+          },
+          {
+            "name": "onHoverOut",
+            "kind": "actions",
+            "description": "可选：指针移出时执行白名单动作"
+          },
+          {
+            "name": "transition",
+            "kind": "any",
+            "description": "可选：CSS 过渡动画对象"
+          },
+          {
+            "name": "drag",
+            "kind": "any",
+            "description": "可选：受控拖拽对象 { state, axis?, min?, max?, step?, speed? }"
           }
         ]
       },
@@ -1861,6 +2067,64 @@
             "name": "rotateY",
             "kind": "any",
             "description": "旋转中心 y（可选）"
+          },
+          {
+            "name": "transition",
+            "kind": "any",
+            "description": "可选：CSS 过渡动画对象"
+          },
+          {
+            "name": "drag",
+            "kind": "any",
+            "description": "可选：受控拖拽对象"
+          },
+          {
+            "name": "onHover",
+            "kind": "actions",
+            "description": "可选：指针移入时执行白名单动作"
+          },
+          {
+            "name": "onHoverOut",
+            "kind": "actions",
+            "description": "可选：指针移出时执行白名单动作"
+          }
+        ]
+      },
+      {
+        "type": "repeat",
+        "category": "逻辑 / 循环",
+        "description": "循环渲染：按数量 count 或数据源 data 重复渲染 template（或 children）；可在普通容器或 svg 容器中使用（在 svg 内 template 必须是 svg-* 图形节点）；每个实例通过 index/item 局部变量可在 {expr} 中计算坐标、内容等；局部变量只读",
+        "fields": [
+          {
+            "name": "count",
+            "kind": "any",
+            "description": "重复次数（0–500 整数），数字或 { state } / { expr } 绑定；与 data 二选一"
+          },
+          {
+            "name": "data",
+            "kind": "any",
+            "description": "数据源：数组或对象（对象按值遍历）；状态键名字符串或 { state } / { expr } 绑定；与 count 二选一"
+          },
+          {
+            "name": "template",
+            "kind": "nodes",
+            "description": "要重复的节点模板：一个节点对象或 1–50 个节点数组（SVG 容器内 repeat 的 template 只能是 svg-* 节点）",
+            "required": true
+          },
+          {
+            "name": "children",
+            "kind": "nodes",
+            "description": "template 的别名（与 template 二选一，不能同时写）"
+          },
+          {
+            "name": "index",
+            "kind": "string",
+            "description": "当前下标局部变量名，默认 \"i\"（不能与 item 同名或使用保留字）"
+          },
+          {
+            "name": "item",
+            "kind": "string",
+            "description": "当前项局部变量名，默认 \"item\"（data 模式下为当前值，count 模式下等于 i）"
           }
         ]
       }
@@ -1870,21 +2134,35 @@
       "maxDepth": 30,
       "maxLocalComponentIdLength": 80,
       "maxManifestBytes": 131072,
-      "maxHtmlBytes": 4194304
+      "maxHtmlBytes": 4194304,
+      "maxTimers": 12,
+      "minTimerIntervalMs": 50,
+      "maxTimerIntervalMs": 60000,
+      "maxRepeatItems": 500,
+      "maxRepeatTemplateNodes": 50,
+      "maxExpressionLength": 600
     },
     "stateAndActions": {
-      "state": "根对象可带 state 对象；同一组件实例内状态隔离，主题切换不重置状态，切模式/重新打开重置（持久化后续版本再做）",
-      "bind": "控件用 bind 绑定 state 键名；不写 bind 时只使用实例内部 local 状态；tabs 不写 bind 时使用自动内部状态",
+      "state": "根对象可带 state 对象（可存数字/字符串/布尔/数组/对象）；同一组件实例内状态隔离，主题切换不重置状态，切模式/重新打开重置（持久化后续版本再做）",
+      "derived": "根对象可带 derived 对象：{ \"iMa\": \"u / r * 1000\", \"label\": \"{ a: 1, b: 2 }\" }，值为受限表达式字符串，按依赖自动计算并可被后续节点/动作引用；不能与 state 重名，禁止循环依赖",
+      "expressions": "支持受限表达式字符串（写在绑定对象 { expr: \"...\" }、visibleWhen.expr、derived 值、动作 value: { expr: \"...\" } 中）：数字/字符串/布尔、数组字面量 []、对象字面量 { key: value }、成员访问 obj.key / arr[i] / arr.length、算术 + - * / % **、比较、逻辑 && ||、位运算 & | ^ ~ << >>、三元 ?:；函数白名单 sin cos tan asin acos atan atan2 sqrt abs pow exp log log10 floor ceil round sign min max clamp lerp hypot sum avg average len format keys values contains pick range；常量 pi/e；不使用 eval / new Function，禁止任意 JS/宿主访问",
+      "bind": "控件用 bind 绑定 state 键名；绑定对象可用 { state, map?, true?, false?, prefix?, suffix?, digits? } 或 { expr, ... } 二选一；不写 bind 时只使用实例内部 local 状态；tabs 不写 bind 时使用自动内部状态",
       "actions": [
         "set",
         "toggle",
         "add",
-        "reset"
+        "reset",
+        "tick"
       ],
-      "actionNotes": "set 写值；toggle 翻转布尔；add 数字加减可带 min/max；reset 恢复初始 state（带 state 时只重置该键）",
-      "noExpressions": "不支持任何 JS 表达式、eval、Function、formatter 函数或网络请求",
-      "visibleWhen": "支持 { state, equals?, notEquals?, in?, truthy?, falsy? } 条件显隐",
-      "boundText": "文本字段支持 { state, map?, true?, false?, prefix?, suffix? } 状态绑定"
+      "actionNotes": "set 写值（value 可为 { expr }）；toggle 翻转布尔；add 数字加减可带 min/max；reset 恢复初始 state（带 state 时只重置该键）；tick 手动单步执行 timers 的 onTick（value 可选定时器 0 起始下标；不写执行全部定时器，忽略 runWhen）",
+      "timers": "根对象可带 timers 数组（最多 12 个）：{ interval: 50–60000 或 {state}/{expr}, runWhen?: boolean 或 {state}/{expr,...}, onTick: 动作对象/数组 }；runWhen 只写 {state:\"running\"} 时按布尔真值判断；只在启用时按 interval 运行，组件卸载/切换时清理；onTick 不能嵌套 tick",
+      "noExpressions": "不支持任意 JavaScript、eval、Function、模板字符串执行、网络请求或访问宿主/系统；只支持上述受限表达式引擎与白名单动作",
+      "visibleWhen": "支持 { state, equals?, notEquals?, in?, truthy?, falsy? } 或 { expr: \"条件表达式\" } 条件显隐",
+      "boundText": "文本/数字字段支持 { state, map?, true?, false?, prefix?, suffix?, digits? } 或 { expr, ... } 绑定；digits 为 0–10 位小数",
+      "repeat": "repeat 节点按 count 或 data 重复渲染 template/children；普通容器和 svg 容器都可用；index/item 是只读局部变量（可在 {expr} 中引用；作为状态名绑定只在节点属性表达式中使用，不能作为 bind 目标）",
+      "transition": "节点支持 transition 对象 { duration: 1–5000(ms), easing?, delay?, properties? } 做 CSS 过渡（SVG 图形颜色/描边/透明度/变换等；不写 properties 时默认 all）",
+      "events": "SVG 图形支持 onClick/action、onHover、onHoverOut 白名单动作与 drag 受控拖拽（{ state, axis?, min?, max?, step?, speed? }）；svg 容器支持 zoom 滚轮缩放（{ state, min?, max?, step? }）；只能修改 state，不执行任意事件代码",
+      "dataBinding": "state/表达式中的数组或对象可被 repeat data、table.rows 数据绑定、表达式下标/成员访问、keys/values/contains/pick 等使用；状态机可用对象字面量转移表 + 表达式 pick + visibleWhen + timers 表达"
     },
     "jsonSchema": "docs/generated/ream-ui.schema.json",
     "icons": {
@@ -1916,20 +2194,24 @@
     "principle": "先做教学内容设计，再选实现方式：知识讲解的目标是让读者看懂原理，不要默认生成 card + text + switch + alert 的纯文字控件；交互必须服务于观察原理。",
     "declarativeScope": "声明式 UI 包含基础 UI/复合节点和 12 种 SVG 基础绘图节点（svg 容器 + svg-rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid，svg 内也接受无前缀别名 rect/circle/.../text/g/arrow/grid），可以画芯片结构、框图、电路和坐标系并用 state 绑定颜色/坐标/尺寸/透明度/文字/旋转（rotate/rotateX/rotateY）与条件显隐；SVG 属性严格白名单与范围校验，禁止 script/foreignObject/href/style/外部资源和任意事件；但还没有参数化专业组件（chip/pinout/register/waveform/state-machine 等），也没有脚本、滤镜、逐帧动画。",
     "staticVisual": "涉及硬件结构、内部原理、模块关系、数据流向、电路图、框图、流程图时，优先用声明式 svg 节点绘制（可随主题/状态变化、可直接交互）；较复杂的静态插图也可以画成 SVG 文件保存到文档同目录 assets/，正文用 Markdown 图片语法 ![说明](./assets/xxx.svg) 引用；图中标注信号名、元件、方向、单位和状态。",
-    "dynamicVisual": "涉及电平变化、时序、通信协议、开关通断、状态切换、引脚复用、寄存器位域等动态原理时，简单场景优先用声明式 svg + 状态绑定（fill/stroke/opacity/坐标/文字/visibleWhen）和图形 onClick 动作（set/toggle/add/reset）；需要复杂动画/Canvas 逐帧/算法仿真时用本地 HTML 沙箱组件：<文档目录>/components/<id>/manifest.json + index.html，内联 SVG/Canvas + 原生 JS 绘制；两者都要让操作直接改变图形本身（线路通断、颜色、电平、波形、数值），而不是只切换说明文字。",
+    "dynamicVisual": "涉及电平变化、时序、通信协议、开关通断、状态切换、引脚复用、寄存器位域等动态原理时，简单场景优先用声明式 svg + 状态/表达式绑定（fill/stroke/opacity/坐标/尺寸/文字/visibleWhen）、repeat 循环生成重复结构（引脚/位格/波形）、derived 动态计算、timers + tick 单步/自动运行与 transition 过渡动画；操作入口可用图形 onClick/onHover/onHoverOut/drag、控件或按钮触发白名单动作（含 {expr} 值）；需要复杂动画/Canvas 逐帧/算法仿真时用本地 HTML 沙箱组件：<文档目录>/components/<id>/manifest.json + index.html，内联 SVG/Canvas + 原生 JS 绘制；两者都要让操作直接改变图形本身（线路通断、颜色、电平、波形、数值），而不是只切换说明文字。",
     "combination": "普通正文、表格、代码、公式、声明式 svg、静态 SVG 文件、动态 HTML 沙箱组件、声明式控制面板/Quiz 合理混合；静态图能用声明式 svg 表达就不必做 HTML 动画，避免为了交互而交互。",
     "antiPatterns": [
       "用 card + text + switch + alert 讲推挽/开漏、上拉下拉、按键消抖等需要电路图或波形的原理",
       "交互组件只改变文字、标签或卡片颜色，不改变图形本身",
       "把本应画成结构图、电路图、框图、流程图、时序图的章节全部写成文字或表格",
       "编造不存在的 svg-* 节点/属性，或试图用声明式 svg 做任意脚本、滤镜、逐帧动画（复杂仿真请用 HTML 沙箱）",
+      "应该用 repeat + {expr} 生成 40 个引脚/16 位寄存器/波形坐标，却逐个复制几十个几乎相同的 JSON 节点",
+      "应该用 derived/表达式计算电压、电流、占空比、位运算，却把答案预生成成有限档位映射表",
       "为了“可交互”把普通表格或说明硬改成按钮列表；静态图可以说明时不必做动态组件"
     ],
     "checklist": [
       "每个需要图示的知识点是否有对应的声明式 svg、assets/*.svg 或 HTML 沙箱动态图？",
       "交互组件的操作是否真的改变图形（路径、开关、颜色、波形、位置、数值），而不只是换文案？",
       "所有图形是否标注了信号名、电压、单位、方向、引脚名和当前状态？",
-      "SVG 节点是否使用了本清单允许的 svg-* 节点与属性？需要复杂动画/仿真时是否改用 HTML 沙箱？",
+      "重复结构是否用 repeat 生成、动态量是否用 derived/{expr} 计算，避免预生成大量静态节点或映射表？",
+      "需要自动运行/单步/连续变化时是否使用 timers + tick + transition（或复杂场景用 HTML 沙箱）？",
+      "SVG 节点是否使用了本清单允许的 svg-* 节点与属性？需要任意脚本/滤镜时是否改用 HTML 沙箱？",
       "静态图、交互图、正文、表格、代码与 Quiz 是否合理混合，避免为了交互而交互？"
     ]
   },
@@ -1938,14 +2220,19 @@
     "声明式组件状态目前仅存于实例内存，不持久化，切模式/重新打开会重置",
     "尚无声明式参数化专业组件（chip / pinout / register / waveform / state-machine / memory-layout 等）；需要时先用 svg 基础节点组合或 HTML 沙箱组件",
     "声明式 SVG 不支持 script、滤镜、marker、animate 等复杂特性；箭头用 svg-arrow、辅助网格用 svg-grid，复杂动画用 HTML 沙箱",
+    "尚无非声明式脚本/逻辑：所有逻辑只能使用受限表达式、白名单动作、repeat、timers 与派生状态组合",
+    "尚无专门的 state-machine / waveform / chart / memory-layout 参数化模板节点；可用对象字面量转移表 + pick + visibleWhen + timers 组合状态机，或用 SVG 基础节点 + repeat + derived 组合",
     "尚无 Tree / Stepper / Timeline / Flashcards / Chart 等其他复合节点",
     "尚无 Mermaid / WaveDrom / ECharts 围栏渲染（规划中）"
   ],
   "usageRules": [
     "先设计教学表达再选实现：知识正文用普通 Markdown（标题/列表/表格/公式/代码/图片/引用），涉及结构、原理、波形、状态变化时必须配可视化，不要默认堆基础控件。",
-    "声明式 UI 现在支持 37 种节点：基础 UI、复合节点（tabs/accordion/table/quiz）和 12 种 SVG 绘图节点（svg / svg-rect / svg-circle / svg-ellipse / svg-line / svg-polyline / svg-polygon / svg-path / svg-text / svg-g / svg-arrow / svg-grid；svg 子节点也接受容器内别名 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid）；简单结构图、电路图、框图、坐标系/波形优先用声明式 svg 节点并绑定 state，支持坐标/尺寸/颜色/透明度/文字/rotate 旋转与 visibleWhen 条件显隐。",
-    "声明式 svg 只支持白名单 svg-* 节点与属性，属性/范围/动作都严格校验：禁止 script、foreignObject、href、style、url() 外部资源、任意事件属性与 JS 表达式；不支持滤镜、marker、逐帧动画或参数化专业组件（chip/register/waveform 等）。复杂静态插图可画成 assets/*.svg 用 Markdown 图片引用，复杂动态仿真用本地 HTML 沙箱组件。",
-    "动态电路、电平/时序/协议、状态切换：简单场景优先用声明式 svg + state 绑定 + 图形 onClick（set/toggle/add/reset）；需要 Canvas 动画/算法仿真时用本地 HTML 沙箱组件：提供完整 components/<id>/manifest.json + index.html，用内联 SVG/Canvas + 原生 JS 实现，并让按钮/开关/滑块直接改变图形（线路/开关/颜色/波形/数值）。",
+    "声明式 UI 现在支持 38 种节点：基础 UI、复合节点（tabs/accordion/table/quiz）、repeat 循环和 12 种 SVG 绘图节点（svg / svg-rect / svg-circle / svg-ellipse / svg-line / svg-polyline / svg-polygon / svg-path / svg-text / svg-g / svg-arrow / svg-grid；svg 子节点也接受容器内别名 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid）；简单结构图、电路图、框图、坐标系/波形优先用声明式 svg 节点并绑定 state/表达式，支持坐标/尺寸/颜色/透明度/文字/rotate 旋转与 visibleWhen 条件显隐。",
+    "能计算就不要预生成：电压/电流/功率/占空比/位运算/波形坐标等用 derived 派生状态或 { expr: \"...\" } 表达式动态计算；重复结构（40 引脚、16 位寄存器、波形采样、LED 阵列）用 repeat 按 count 或 data 生成，在 {expr} 中用 index/item 局部变量；不要逐个抄几十个几乎相同的 JSON 节点或写有限档位映射表。",
+    "受限表达式只支持白名单运算/函数（见 stateAndActions.expressions），禁止任意 JS、eval、new Function、宿主访问；绑定对象 { state|expr, true?, false?, map?, prefix?, suffix?, digits? } 只能二选一；表达式里字符串拼接用 +，数组/对象取值用下标/成员访问或 pick/keys/values/contains/len。",
+    "状态机/协议/任务调度可用对象字面量转移表 + derived + pick + 白名单动作 + timers 表达；需要自动运行时配置顶层 timers（interval、runWhen、onTick），并配“开始/暂停/单步”按钮（tick 动作）；简单颜色/位置/透明度连续变化可加 transition；拖动游标/元件用 drag；悬停高亮用 onHover/onHoverOut；列表细节缩放用 svg zoom。",
+    "声明式 svg 只支持白名单 svg-* 节点与属性，属性/范围/动作都严格校验：禁止 script、foreignObject、href、style、url() 外部资源、任意事件属性与任意 JS；不支持滤镜、marker、逐帧动画或参数化专业组件（chip/register/waveform 等）。复杂静态插图可画成 assets/*.svg 用 Markdown 图片引用，复杂动态仿真用本地 HTML 沙箱组件。",
+    "动态电路、电平/时序/协议、状态切换：简单场景优先用声明式 svg + state/表达式绑定 + repeat + derived + timers/tick + transition + 图形 onClick/onHover/drag；需要 Canvas 动画/算法仿真时用本地 HTML 沙箱组件：提供完整 components/<id>/manifest.json + index.html，用内联 SVG/Canvas + 原生 JS 实现，并让按钮/开关/滑块直接改变图形（线路/开关/颜色/波形/数值）。",
     "所有按钮/开关/滑块/选择器必须绑定 state、动作或 JS 事件，不要放无功能的装饰按钮；图形应标注信号、电压、单位、方向和状态。",
     "节点、字段、svg-* 子节点名、图标名、组件名必须来自本清单与 icons 文件，不要编造不存在的节点（如 waveform / bitfield / chip）；不确定就查本文件或直接说明不支持。",
     "普通文字、表格、代码、公式、声明式 svg、assets/*.svg 与 HTML 沙箱交互组件合理混合，避免为了交互而交互；生成后按“教学笔记可视化规范”逐项自检。"
