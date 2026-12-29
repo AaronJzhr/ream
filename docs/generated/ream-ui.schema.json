@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:ream:declarative-ui-schema:1",
   "title": "Ream 声明式 UI 文档",
-  "description": "写在 ```ream-ui 围栏块里的受限 JSON UI 描述；支持受限表达式、derived 派生状态、repeat 循环、timers 定时器、tick 单步、transition 过渡、drag 拖拽、zoom 缩放。同一围栏不能同时出现 component 和 type。旧 mdtool-ui 围栏仍兼容。",
+  "description": "写在 ```ream-ui 围栏块里的受限 JSON UI 描述（v0.13）：支持统一动态绑定、受限表达式与数据操作、derived 派生状态、repeat 循环、条件/批量/时钟动作、状态路径更新、timers 定时器、tick 单步、transition 过渡、drag 单轴/XY 拖拽（delta/absolute）、pan 平移、zoom 缩放（center/pointer）、SVG 本地渐变/裁剪/符号复用/dashFlow。同一围栏不能同时出现 component 和 type。旧 mdtool-ui 围栏仍兼容。",
   "allOf": [
     {
       "$ref": "#/$defs/node"
@@ -24,7 +24,7 @@
     "timers": {
       "type": "array",
       "maxItems": 12,
-      "description": "定时器数组：{ interval: 50–60000 或 {state}/{expr}, runWhen?: boolean 或 {state}/{expr,...}, onTick: 动作对象/数组 }；onTick 不能嵌套 tick",
+      "description": "定时器数组（粗粒度 UI 回调，不是高精度硬件时钟）：{ interval: 50–60000 或 {state}/{expr}, runWhen?: boolean 或 {state}/{expr,...}, onTick: 动作对象/数组 }；onTick 任意层级都不能嵌套 tick",
       "items": {
         "type": "object",
         "required": [
@@ -92,6 +92,44 @@
         },
         "additionalProperties": false
       }
+    },
+    "clock": {
+      "type": "object",
+      "description": "统一逻辑时钟（独立于 CSS transition 与 timers）：{ time: 逻辑时间状态键, running: 运行开关状态键, dt?: 时间增量状态键, speed?: 倍速状态键, interval?: 16–2000ms, maxDelta?: 1–5000ms, step?: 单步逻辑毫秒（默认16） }；time/running 必填且需在 state 中声明；dt/speed 若写需存在；time/running/dt/speed 不能指向同一键；用 performance.now 实测 elapsed × speed 并 clamp maxDelta；由 clock 动作 play/pause/toggle/step/reset 控制",
+      "required": [
+        "time",
+        "running"
+      ],
+      "properties": {
+        "time": {
+          "type": "string"
+        },
+        "running": {
+          "type": "string"
+        },
+        "dt": {
+          "type": "string"
+        },
+        "speed": {
+          "type": "string"
+        },
+        "interval": {
+          "type": "number",
+          "minimum": 16,
+          "maximum": 2000
+        },
+        "maxDelta": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        }
+      },
+      "additionalProperties": false
     }
   },
   "$defs": {
@@ -209,12 +247,33 @@
           "$ref": "#/$defs/node_svg-grid"
         },
         {
+          "$ref": "#/$defs/node_svg-defs"
+        },
+        {
+          "$ref": "#/$defs/node_svg-linearGradient"
+        },
+        {
+          "$ref": "#/$defs/node_svg-radialGradient"
+        },
+        {
+          "$ref": "#/$defs/node_svg-stop"
+        },
+        {
+          "$ref": "#/$defs/node_svg-clipPath"
+        },
+        {
+          "$ref": "#/$defs/node_svg-symbol"
+        },
+        {
+          "$ref": "#/$defs/node_svg-use"
+        },
+        {
           "$ref": "#/$defs/node_repeat"
         }
       ]
     },
     "svgNode": {
-      "description": "SVG 容器/分组内允许的图形节点（不含嵌套 svg；可用 repeat 循环生成 svg-* 图形；别名 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid 会在校验前归一化为 svg-*）",
+      "description": "SVG 容器/分组内允许的可绘制图形节点（不含嵌套 svg、渐变/裁剪/符号定义，也不含 repeat；别名 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid 会在校验前归一化为 svg-*）",
       "oneOf": [
         {
           "$ref": "#/$defs/node_svg-rect"
@@ -250,13 +309,74 @@
           "$ref": "#/$defs/node_svg-grid"
         },
         {
-          "$ref": "#/$defs/svgRepeat"
+          "$ref": "#/$defs/node_svg-use"
+        }
+      ]
+    },
+    "bindObject": {
+      "description": "动态绑定对象：state 或 expr 二选一（对应顶层 state 或 repeat 局部变量），数字/布尔/枚举/尺寸字段由 Ream 运行时校验结果；文本字段可用 map/true/false/prefix/suffix/digits",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "state"
+          ],
+          "properties": {
+            "state": {
+              "type": "string"
+            },
+            "map": {
+              "type": "object"
+            },
+            "true": {},
+            "false": {},
+            "prefix": {
+              "type": "string"
+            },
+            "suffix": {
+              "type": "string"
+            },
+            "digits": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "expr"
+          ],
+          "properties": {
+            "expr": {
+              "type": "string"
+            },
+            "map": {
+              "type": "object"
+            },
+            "true": {},
+            "false": {},
+            "prefix": {
+              "type": "string"
+            },
+            "suffix": {
+              "type": "string"
+            },
+            "digits": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            }
+          },
+          "additionalProperties": false
         }
       ]
     },
     "svgRepeat": {
       "title": "svg-repeat",
-      "description": "SVG 容器内的 repeat：按 count/data 重复生成 svg-* 图形；template 只能包含 svg-* 图形节点（也接受容器内别名）",
+      "description": "SVG 容器内的 repeat：按 count/data 重复生成可绘制图形；template 只能包含 svg-* 图形节点（可接受容器内别名）",
       "type": "object",
       "required": [
         "type"
@@ -463,6 +583,7 @@
       "required": [
         "op"
       ],
+      "description": "白名单动作（可带 when 条件）：简单动作 set/toggle/add/reset/tick/clock；复合动作 if（when + then 必填，else 可选）、batch（actions 非空、草稿状态顺序执行，任一失败整批回滚）。state 支持局部路径 a.b / items[0].x。顺序动作数组逐个执行，后面看到前面成功后的状态；复合嵌套深度≤4",
       "properties": {
         "op": {
           "type": "string",
@@ -471,15 +592,29 @@
             "toggle",
             "add",
             "reset",
-            "tick"
+            "tick",
+            "if",
+            "batch",
+            "clock"
           ]
         },
         "state": {
-          "type": "string",
-          "description": "要操作的状态键名（reset 可省略，tick 不需要）"
+          "description": "要操作的状态键或局部路径（如 \"count\"、\"items[0].x\"、\"a.b\"）；reset 可省略；if/batch/clock 不需要",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          ]
         },
         "value": {
-          "description": "set 的新值 / add 的增量 / tick 可选定时器下标（0 起始）；可为 { expr: \"...\" } 受限表达式",
+          "description": "set 的新值 / add 的增量 / tick 可选定时器下标（0 起始）/ clock step 的正数逻辑毫秒（0–100000）；可为 { expr: \"...\" } 受限表达式",
           "oneOf": [
             {
               "type": [
@@ -510,6 +645,66 @@
         "max": {
           "type": "number",
           "description": "add 的上限"
+        },
+        "when": {
+          "description": "可选动作级条件：布尔值、{ state, equals?/notEquals?/in?/truthy?/falsy? } 或 { expr: \"条件\" }；false 跳过；if 用 when 作为分支条件",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/visibleWhen"
+            }
+          ]
+        },
+        "then": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              },
+              "minItems": 1
+            }
+          ],
+          "description": "if 的 true 分支（必填，可嵌套）"
+        },
+        "else": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              },
+              "minItems": 1
+            }
+          ],
+          "description": "if 的 false 分支（可选，可嵌套）"
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/action"
+          },
+          "description": "batch 的非空子动作数组：草稿状态上顺序执行，全部成功才一次提交；任一失败/条件求值失败/预算中止则整批回滚"
+        },
+        "command": {
+          "type": "string",
+          "enum": [
+            "play",
+            "pause",
+            "toggle",
+            "step",
+            "reset"
+          ],
+          "description": "clock 动作命令；需根对象声明 clock"
         }
       },
       "additionalProperties": true
@@ -729,19 +924,26 @@
           "$ref": "#/$defs/visibleWhen"
         },
         "gap": {
-          "description": "间距，如 8 或 \"12px\""
+          "description": "间距，如 8 或 \"12px\"、\"8px 16px\"，支持状态/表达式绑定"
         },
         "align": {
           "type": "string",
-          "description": "交叉轴对齐：start/center/end/stretch/baseline"
+          "description": "交叉轴对齐：start/center/end/stretch/baseline（静态）"
         },
         "justify": {
           "type": "string",
-          "description": "主轴对齐：start/center/end/between/around/evenly"
+          "description": "主轴对齐：start/center/end/between/around/evenly（静态）"
         },
         "wrap": {
-          "type": "boolean",
-          "description": "是否允许换行"
+          "description": "是否允许换行，支持布尔绑定",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "children": {
           "type": "array",
@@ -768,19 +970,26 @@
           "$ref": "#/$defs/visibleWhen"
         },
         "gap": {
-          "description": "间距，如 10 或 \"12px\""
+          "description": "间距，如 10 或 \"12px\"，支持绑定"
         },
         "align": {
           "type": "string",
-          "description": "交叉轴对齐：start/center/end/stretch/baseline"
+          "description": "交叉轴对齐：start/center/end/stretch/baseline（静态）"
         },
         "justify": {
           "type": "string",
-          "description": "主轴对齐：start/center/end/between/around/evenly"
+          "description": "主轴对齐：start/center/end/between/around/evenly（静态）"
         },
         "wrap": {
-          "type": "boolean",
-          "description": "是否允许换行"
+          "description": "是否允许换行，支持布尔绑定",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "children": {
           "type": "array",
@@ -807,11 +1016,18 @@
           "$ref": "#/$defs/visibleWhen"
         },
         "columns": {
-          "type": "number",
-          "description": "列数，1–6，默认 2"
+          "description": "列数，1–6，默认 2，支持数值/表达式绑定",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "gap": {
-          "description": "间距，如 10 或 \"12px\""
+          "description": "间距，如 10 或 \"12px\"，支持绑定"
         },
         "children": {
           "type": "array",
@@ -838,12 +1054,19 @@
           "$ref": "#/$defs/visibleWhen"
         },
         "orientation": {
-          "type": "string",
-          "enum": [
-            "horizontal",
-            "vertical"
-          ],
-          "description": "horizontal（默认）或 vertical"
+          "description": "horizontal（默认）或 vertical，支持状态/表达式绑定",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "horizontal",
+                "vertical"
+              ]
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         }
       },
       "additionalProperties": true
@@ -951,17 +1174,24 @@
           "description": "标签文字（支持状态绑定文本）"
         },
         "variant": {
-          "type": "string",
-          "enum": [
-            "default",
-            "secondary",
-            "outline",
-            "success",
-            "warning",
-            "danger",
-            "accent"
-          ],
-          "description": "default/secondary/outline/success/warning/danger/accent"
+          "description": "default/secondary/outline/success/warning/danger/accent，支持状态/表达式绑定",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "default",
+                "secondary",
+                "outline",
+                "success",
+                "warning",
+                "danger",
+                "accent"
+              ]
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         }
       },
       "additionalProperties": true
@@ -986,22 +1216,36 @@
           "description": "图标名（kebab-case，例如 \"cpu\"、\"circuit-board\"）"
         },
         "size": {
-          "type": "string",
-          "enum": [
-            "xs",
-            "sm",
-            "md",
-            "lg"
-          ],
-          "description": "xs/sm/md/lg，默认 md"
+          "description": "xs/sm/md/lg，默认 md，支持状态/表达式绑定",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "xs",
+                "sm",
+                "md",
+                "lg"
+              ]
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "color": {
           "$ref": "#/$defs/iconColor",
-          "description": "语义色"
+          "description": "语义色（静态，不支持动态绑定）"
         },
         "strokeWidth": {
-          "type": "number",
-          "description": "线宽 1–3，默认 1.75"
+          "description": "线宽 1–3，默认 1.75，支持数值/表达式绑定",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "label": {
           "$ref": "#/$defs/boundText",
@@ -1029,28 +1273,57 @@
           "description": "按钮文字（支持状态绑定文本）"
         },
         "variant": {
-          "type": "string",
-          "enum": [
-            "default",
-            "secondary",
-            "outline",
-            "ghost",
-            "destructive"
-          ],
-          "description": "default/secondary/outline/ghost/destructive"
+          "description": "default/secondary/outline/ghost/destructive，支持状态/表达式绑定",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "default",
+                "secondary",
+                "outline",
+                "ghost",
+                "destructive"
+              ]
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "size": {
-          "type": "string",
-          "enum": [
-            "sm",
-            "md",
-            "lg"
-          ],
-          "description": "sm/md/lg，默认 md"
+          "description": "sm/md/lg，默认 md，支持状态/表达式绑定",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "sm",
+                "md",
+                "lg"
+              ]
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "icon": {
           "$ref": "#/$defs/iconName",
-          "description": "可选：图标名（如 \"power\"）"
+          "description": "可选：图标名（如 \"power\"，静态）"
+        },
+        "color": {
+          "$ref": "#/$defs/iconColor",
+          "description": "可选：按钮图标语义色（静态）"
+        },
+        "strokeWidth": {
+          "description": "可选：按钮图标线宽 1–3，支持数值/表达式绑定",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "iconPosition": {
           "type": "string",
@@ -1058,30 +1331,29 @@
             "left",
             "right"
           ],
-          "description": "图标位置 left（默认）或 right"
+          "description": "图标位置 left（默认）或 right（静态，不支持动态绑定）"
         },
         "fullWidth": {
-          "type": "boolean",
-          "description": "是否占满整行"
-        },
-        "disabled": {
-          "anyOf": [
+          "description": "是否占满整行，支持布尔绑定",
+          "oneOf": [
             {
               "type": "boolean"
             },
             {
-              "type": "object",
-              "required": [
-                "state"
-              ],
-              "properties": {
-                "state": {
-                  "type": "string"
-                }
-              }
+              "$ref": "#/$defs/bindObject"
             }
-          ],
-          "description": "是否禁用；也支持 { \"state\": \"键名\" }"
+          ]
+        },
+        "disabled": {
+          "description": "是否禁用，支持布尔绑定（{ state } / { expr }）",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "onClick": {
           "oneOf": [
@@ -1123,27 +1395,26 @@
           "description": "绑定的 state 键名（布尔）"
         },
         "checked": {
-          "type": "boolean",
-          "description": "未绑定时的初始值"
-        },
-        "disabled": {
-          "anyOf": [
+          "description": "未绑定时的初始值或绑定默认值",
+          "oneOf": [
             {
               "type": "boolean"
             },
             {
-              "type": "object",
-              "required": [
-                "state"
-              ],
-              "properties": {
-                "state": {
-                  "type": "string"
-                }
-              }
+              "$ref": "#/$defs/bindObject"
             }
-          ],
-          "description": "是否禁用"
+          ]
+        },
+        "disabled": {
+          "description": "是否禁用，支持布尔绑定",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "onChange": {
           "oneOf": [
@@ -1185,27 +1456,26 @@
           "description": "绑定的 state 键名（布尔）"
         },
         "checked": {
-          "type": "boolean",
-          "description": "未绑定时的初始值"
-        },
-        "disabled": {
-          "anyOf": [
+          "description": "未绑定时的初始值或绑定默认值",
+          "oneOf": [
             {
               "type": "boolean"
             },
             {
-              "type": "object",
-              "required": [
-                "state"
-              ],
-              "properties": {
-                "state": {
-                  "type": "string"
-                }
-              }
+              "$ref": "#/$defs/bindObject"
             }
-          ],
-          "description": "是否禁用"
+          ]
+        },
+        "disabled": {
+          "description": "是否禁用，支持布尔绑定",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "onChange": {
           "oneOf": [
@@ -1247,47 +1517,81 @@
           "description": "绑定的 state 键名（数字）"
         },
         "value": {
-          "type": "number",
-          "description": "未绑定时的初始值"
+          "description": "未绑定时的初始值，可写状态/表达式绑定作为默认值",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "min": {
-          "type": "number",
-          "description": "最小值，默认 0"
+          "description": "最小值，默认 0，支持数值/表达式绑定",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "max": {
-          "type": "number",
-          "description": "最大值，默认 100"
+          "description": "最大值，默认 100，支持数值/表达式绑定",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "step": {
-          "type": "number",
-          "description": "步长，默认 1"
+          "description": "步长，默认 1，支持数值/表达式绑定",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "unit": {
-          "type": "string",
-          "description": "数值后缀，如 \"%\" 或 \" °C\""
+          "description": "数值后缀，如 \"%\" 或 \" °C\"，支持状态/表达式绑定",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "showValue": {
-          "type": "boolean",
-          "description": "是否显示当前值，默认 true"
-        },
-        "disabled": {
-          "anyOf": [
+          "description": "是否显示当前值，默认 true，支持布尔绑定",
+          "oneOf": [
             {
               "type": "boolean"
             },
             {
-              "type": "object",
-              "required": [
-                "state"
-              ],
-              "properties": {
-                "state": {
-                  "type": "string"
-                }
-              }
+              "$ref": "#/$defs/bindObject"
             }
-          ],
-          "description": "是否禁用"
+          ]
+        },
+        "disabled": {
+          "description": "是否禁用，支持布尔绑定",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "onChange": {
           "oneOf": [
@@ -1329,7 +1633,7 @@
           "description": "绑定的 state 键名"
         },
         "value": {
-          "description": "未绑定时的初始值"
+          "description": "未绑定时的初始值，可写状态/表达式绑定作为默认值"
         },
         "inputType": {
           "type": "string",
@@ -1338,50 +1642,84 @@
             "number",
             "password"
           ],
-          "description": "text（默认）/number/password"
+          "description": "text（默认）/number/password（静态，不支持动态绑定）"
         },
         "placeholder": {
-          "type": "string",
-          "description": "占位提示"
+          "description": "占位提示，支持状态/表达式绑定",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "min": {
-          "type": "number",
-          "description": "number 类型的最小值"
+          "description": "number 类型的最小值，支持绑定",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "max": {
-          "type": "number",
-          "description": "number 类型的最大值"
+          "description": "number 类型的最大值，支持绑定",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "step": {
-          "type": "number",
-          "description": "number 类型的步长"
+          "description": "number 类型的步长，支持绑定",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "maxLength": {
-          "type": "number",
-          "description": "最大输入长度"
+          "description": "最大输入长度（1–100000），支持绑定",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "unit": {
-          "type": "string",
-          "description": "输入框右侧单位"
+          "description": "输入框右侧单位，支持绑定",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "disabled": {
-          "anyOf": [
+          "description": "是否禁用，支持布尔绑定",
+          "oneOf": [
             {
               "type": "boolean"
             },
             {
-              "type": "object",
-              "required": [
-                "state"
-              ],
-              "properties": {
-                "state": {
-                  "type": "string"
-                }
-              }
+              "$ref": "#/$defs/bindObject"
             }
-          ],
-          "description": "是否禁用"
+          ]
         },
         "onChange": {
           "oneOf": [
@@ -1423,30 +1761,22 @@
           "description": "绑定的 state 键名"
         },
         "value": {
-          "description": "未绑定时的初始值"
+          "description": "未绑定时的初始值，可写状态/表达式绑定作为默认值"
         },
         "options": {
           "$ref": "#/$defs/options",
-          "description": "选项数组：字符串/数字/布尔，或 { label, value, disabled }"
+          "description": "选项数组：字符串/数字/布尔，或 { label, value, disabled }（label 支持绑定文本；options 本身不支持绑定）"
         },
         "disabled": {
-          "anyOf": [
+          "description": "是否禁用，支持布尔绑定",
+          "oneOf": [
             {
               "type": "boolean"
             },
             {
-              "type": "object",
-              "required": [
-                "state"
-              ],
-              "properties": {
-                "state": {
-                  "type": "string"
-                }
-              }
+              "$ref": "#/$defs/bindObject"
             }
-          ],
-          "description": "是否禁用"
+          ]
         },
         "onChange": {
           "oneOf": [
@@ -1488,30 +1818,22 @@
           "description": "绑定的 state 键名"
         },
         "value": {
-          "description": "未绑定时的初始值"
+          "description": "未绑定时的初始值，可写状态/表达式绑定作为默认值"
         },
         "options": {
           "$ref": "#/$defs/options",
-          "description": "选项数组：字符串/数字/布尔，或 { label, value, disabled }"
+          "description": "选项数组：字符串/数字/布尔，或 { label, value, disabled }（label 支持绑定文本）"
         },
         "disabled": {
-          "anyOf": [
+          "description": "是否禁用，支持布尔绑定",
+          "oneOf": [
             {
               "type": "boolean"
             },
             {
-              "type": "object",
-              "required": [
-                "state"
-              ],
-              "properties": {
-                "state": {
-                  "type": "string"
-                }
-              }
+              "$ref": "#/$defs/bindObject"
             }
-          ],
-          "description": "是否禁用"
+          ]
         },
         "onChange": {
           "oneOf": [
@@ -1553,16 +1875,37 @@
           "description": "绑定的 state 键名（数字）"
         },
         "value": {
-          "type": "number",
-          "description": "当前值，默认 0"
+          "description": "当前值，默认 0，可写状态/表达式绑定",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "max": {
-          "type": "number",
-          "description": "最大值，默认 100"
+          "description": "最大值，默认 100，支持数值/表达式绑定",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "showValue": {
-          "type": "boolean",
-          "description": "是否显示百分比，默认 true"
+          "description": "是否显示百分比，默认 true，支持布尔绑定",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         }
       },
       "additionalProperties": true
@@ -1582,14 +1925,21 @@
           "$ref": "#/$defs/visibleWhen"
         },
         "variant": {
-          "type": "string",
-          "enum": [
-            "info",
-            "success",
-            "warning",
-            "danger"
-          ],
-          "description": "info（默认）/success/warning/danger"
+          "description": "info（默认）/success/warning/danger，支持状态/表达式绑定",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ]
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "title": {
           "$ref": "#/$defs/boundText",
@@ -1628,19 +1978,33 @@
           "description": "指标名称"
         },
         "value": {
-          "description": "数值或绑定对象"
+          "description": "数值或绑定对象（也兼容 text 字段）"
         },
         "bind": {
           "type": "string",
           "description": "绑定的 state 键名（优先于 value）"
         },
         "prefix": {
-          "type": "string",
-          "description": "数值前缀"
+          "description": "数值前缀，支持状态/表达式绑定",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         },
         "suffix": {
-          "type": "string",
-          "description": "数值后缀，如 \" V\"、\" %\""
+          "description": "数值后缀，如 \" V\"、\" %\"，支持状态/表达式绑定",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/bindObject"
+            }
+          ]
         }
       },
       "additionalProperties": true
@@ -1668,7 +2032,7 @@
           "description": "可选：把当前标签的 value 绑定到外部 state 键名（不写则用内部状态）"
         },
         "value": {
-          "description": "未绑定时的初始激活标签 value"
+          "description": "未绑定时的初始激活标签 value，可写状态/表达式绑定作为默认值"
         },
         "onChange": {
           "oneOf": [
@@ -1778,11 +2142,12 @@
     },
     "node_svg": {
       "title": "svg",
-      "description": "SVG 绘图容器：viewBox 必填（4 个数字，宽高必须 >0），children 只能放 svg-* 图形节点（也接受容器内别名 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid）；响应式缩放并跟随 --ui-* 主题变量；禁止 script/foreignObject/href/style/外部资源/任意事件",
+      "description": "SVG 绘图容器：viewBox 必填（4 个数字，宽高必须 >0），children 可放 SVG 图形节点、svg-defs 定义和 repeat（也接受容器内别名）；响应式缩放并跟随 --ui-* 主题变量；支持滚轮缩放（默认中心/可选指针锚点）与画布平移；禁止 script/foreignObject/style/外部资源/任意事件（局部定义 id 与本地渐变/裁剪引用除外）",
       "type": "object",
       "required": [
         "type",
-        "viewBox"
+        "viewBox",
+        "children"
       ],
       "properties": {
         "type": {
@@ -1805,14 +2170,71 @@
         },
         "zoom": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：滚轮缩放配置 { state: 数字状态键, min?: 0.05–20（默认0.5）, max?: 0.05–20（默认4）, step?: 0.01–5（默认0.2） }；滚轮时修改 state，容器以 viewBox 中心缩放"
+          "description": "可选滚轮缩放：{ state: 缩放状态键, min?, max?, step?, anchor?: \"center\"|\"pointer\" }；anchor=pointer 时还必须写 centerX/centerY（保存 viewBox 中心的状态路径），以鼠标所在 SVG 局部坐标为中心缩放；默认 anchor=center 围绕当前视图中心缩放"
+        },
+        "pan": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选画布平移：{ xState, yState, speed?, minX?, maxX?, minY?, maxY? }，拖动 SVG 背景时按 SVG 局部坐标反向修改 viewBox 中心（与 anchor=pointer 的 zoom 组合时需共享同一对 centerX/centerY 状态）"
         },
         "children": {
           "type": "array",
+          "minItems": 1,
           "items": {
-            "$ref": "#/$defs/svgNode"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/node_svg-rect"
+              },
+              {
+                "$ref": "#/$defs/node_svg-circle"
+              },
+              {
+                "$ref": "#/$defs/node_svg-ellipse"
+              },
+              {
+                "$ref": "#/$defs/node_svg-line"
+              },
+              {
+                "$ref": "#/$defs/node_svg-polyline"
+              },
+              {
+                "$ref": "#/$defs/node_svg-polygon"
+              },
+              {
+                "$ref": "#/$defs/node_svg-path"
+              },
+              {
+                "$ref": "#/$defs/node_svg-text"
+              },
+              {
+                "$ref": "#/$defs/node_svg-g"
+              },
+              {
+                "$ref": "#/$defs/node_svg-arrow"
+              },
+              {
+                "$ref": "#/$defs/node_svg-grid"
+              },
+              {
+                "$ref": "#/$defs/node_svg-use"
+              },
+              {
+                "$ref": "#/$defs/node_svg-linearGradient"
+              },
+              {
+                "$ref": "#/$defs/node_svg-radialGradient"
+              },
+              {
+                "$ref": "#/$defs/node_svg-clipPath"
+              },
+              {
+                "$ref": "#/$defs/node_svg-symbol"
+              },
+              {
+                "$ref": "#/$defs/svgRepeat"
+              }
+            ]
           },
-          "description": "SVG 子节点数组（只能是 svg-* 图形节点）"
+          "description": "SVG 子节点数组：可绘制图形（含 svg-use）、svg-defs 定义或 repeat 循环"
         }
       },
       "additionalProperties": false
@@ -1857,11 +2279,11 @@
         },
         "fill": {
           "$ref": "#/$defs/svgValue",
-          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
+          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量、本地渐变引用 \"url(#gradientId)\"，或状态/表达式绑定对象 { state|expr, true, false, map? }"
         },
         "stroke": {
           "$ref": "#/$defs/svgValue",
-          "description": "描边色（同 fill 规则），支持状态/表达式绑定"
+          "description": "描边色（同 fill 规则，支持本地渐变 url(#gradientId) 与状态/表达式绑定）"
         },
         "strokeWidth": {
           "$ref": "#/$defs/svgValue",
@@ -1897,7 +2319,7 @@
         },
         "rotate": {
           "$ref": "#/$defs/svgValue",
-          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转"
         },
         "rotateX": {
           "$ref": "#/$defs/svgValue",
@@ -1907,13 +2329,17 @@
           "$ref": "#/$defs/svgValue",
           "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
         },
+        "clipPath": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：本地裁剪引用 \"url(#clipId)\"（引用 svg-defs 中的 svg-clipPath）或状态/表达式绑定对象"
+        },
         "transition": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?, delay?, properties? }；纯视觉过渡，不参与逻辑时钟"
         },
         "drag": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          "description": "可选受控拖拽：兼容单轴 { state, axis?: \"x\"|\"y\", min?, max?, step?, speed?, mode?: \"delta\"|\"absolute\" }；XY 双轴 { axis: \"xy\", xState, yState, xMin?, xMax?, yMin?, yMax?, xStep?, yStep?, speed?, mode? }；delta 按相对位移（起点锚定），absolute 写入指针 SVG 局部坐标"
         },
         "onHover": {
           "oneOf": [
@@ -1927,7 +2353,7 @@
               }
             }
           ],
-          "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          "description": "可选：指针移入图形时执行白名单动作（支持条件、if/batch/clock）"
         },
         "onHoverOut": {
           "oneOf": [
@@ -1955,7 +2381,11 @@
               }
             }
           ],
-          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
+          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick/if/batch/clock（也支持 action）；禁止任意 JS/其他事件"
+        },
+        "dashFlow": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选虚线流动动画（纯视觉，独立于逻辑时钟）：{ duration?: 1–10000ms（默认 800）, distance?: 1–500（默认 20，虚线偏移距离）, reverse?: boolean, easing?: linear/ease/ease-in/ease-out/ease-in-out, running?: boolean 或状态/表达式绑定 }"
         },
         "action": {
           "oneOf": [
@@ -1969,7 +2399,7 @@
               }
             }
           ],
-          "description": "onClick 的别名：白名单动作 set/toggle/add/reset/tick"
+          "description": "onClick 的别名：白名单动作（含 if/batch/clock 等）"
         }
       },
       "additionalProperties": false
@@ -2002,11 +2432,11 @@
         },
         "fill": {
           "$ref": "#/$defs/svgValue",
-          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
+          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量、本地渐变引用 \"url(#gradientId)\"，或状态/表达式绑定对象 { state|expr, true, false, map? }"
         },
         "stroke": {
           "$ref": "#/$defs/svgValue",
-          "description": "描边色（同 fill 规则），支持状态/表达式绑定"
+          "description": "描边色（同 fill 规则，支持本地渐变 url(#gradientId) 与状态/表达式绑定）"
         },
         "strokeWidth": {
           "$ref": "#/$defs/svgValue",
@@ -2042,7 +2472,7 @@
         },
         "rotate": {
           "$ref": "#/$defs/svgValue",
-          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转"
         },
         "rotateX": {
           "$ref": "#/$defs/svgValue",
@@ -2052,13 +2482,17 @@
           "$ref": "#/$defs/svgValue",
           "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
         },
+        "clipPath": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：本地裁剪引用 \"url(#clipId)\"（引用 svg-defs 中的 svg-clipPath）或状态/表达式绑定对象"
+        },
         "transition": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?, delay?, properties? }；纯视觉过渡，不参与逻辑时钟"
         },
         "drag": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          "description": "可选受控拖拽：兼容单轴 { state, axis?: \"x\"|\"y\", min?, max?, step?, speed?, mode?: \"delta\"|\"absolute\" }；XY 双轴 { axis: \"xy\", xState, yState, xMin?, xMax?, yMin?, yMax?, xStep?, yStep?, speed?, mode? }；delta 按相对位移（起点锚定），absolute 写入指针 SVG 局部坐标"
         },
         "onHover": {
           "oneOf": [
@@ -2072,7 +2506,7 @@
               }
             }
           ],
-          "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          "description": "可选：指针移入图形时执行白名单动作（支持条件、if/batch/clock）"
         },
         "onHoverOut": {
           "oneOf": [
@@ -2100,7 +2534,11 @@
               }
             }
           ],
-          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
+          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick/if/batch/clock（也支持 action）；禁止任意 JS/其他事件"
+        },
+        "dashFlow": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选虚线流动动画（纯视觉，独立于逻辑时钟）：{ duration?: 1–10000ms（默认 800）, distance?: 1–500（默认 20，虚线偏移距离）, reverse?: boolean, easing?: linear/ease/ease-in/ease-out/ease-in-out, running?: boolean 或状态/表达式绑定 }"
         },
         "action": {
           "oneOf": [
@@ -2114,7 +2552,7 @@
               }
             }
           ],
-          "description": "onClick 的别名：白名单动作 set/toggle/add/reset/tick"
+          "description": "onClick 的别名：白名单动作（含 if/batch/clock 等）"
         }
       },
       "additionalProperties": false
@@ -2151,11 +2589,11 @@
         },
         "fill": {
           "$ref": "#/$defs/svgValue",
-          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
+          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量、本地渐变引用 \"url(#gradientId)\"，或状态/表达式绑定对象 { state|expr, true, false, map? }"
         },
         "stroke": {
           "$ref": "#/$defs/svgValue",
-          "description": "描边色（同 fill 规则），支持状态/表达式绑定"
+          "description": "描边色（同 fill 规则，支持本地渐变 url(#gradientId) 与状态/表达式绑定）"
         },
         "strokeWidth": {
           "$ref": "#/$defs/svgValue",
@@ -2191,7 +2629,7 @@
         },
         "rotate": {
           "$ref": "#/$defs/svgValue",
-          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转"
         },
         "rotateX": {
           "$ref": "#/$defs/svgValue",
@@ -2201,13 +2639,17 @@
           "$ref": "#/$defs/svgValue",
           "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
         },
+        "clipPath": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：本地裁剪引用 \"url(#clipId)\"（引用 svg-defs 中的 svg-clipPath）或状态/表达式绑定对象"
+        },
         "transition": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?, delay?, properties? }；纯视觉过渡，不参与逻辑时钟"
         },
         "drag": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          "description": "可选受控拖拽：兼容单轴 { state, axis?: \"x\"|\"y\", min?, max?, step?, speed?, mode?: \"delta\"|\"absolute\" }；XY 双轴 { axis: \"xy\", xState, yState, xMin?, xMax?, yMin?, yMax?, xStep?, yStep?, speed?, mode? }；delta 按相对位移（起点锚定），absolute 写入指针 SVG 局部坐标"
         },
         "onHover": {
           "oneOf": [
@@ -2221,7 +2663,7 @@
               }
             }
           ],
-          "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          "description": "可选：指针移入图形时执行白名单动作（支持条件、if/batch/clock）"
         },
         "onHoverOut": {
           "oneOf": [
@@ -2249,7 +2691,11 @@
               }
             }
           ],
-          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
+          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick/if/batch/clock（也支持 action）；禁止任意 JS/其他事件"
+        },
+        "dashFlow": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选虚线流动动画（纯视觉，独立于逻辑时钟）：{ duration?: 1–10000ms（默认 800）, distance?: 1–500（默认 20，虚线偏移距离）, reverse?: boolean, easing?: linear/ease/ease-in/ease-out/ease-in-out, running?: boolean 或状态/表达式绑定 }"
         },
         "action": {
           "oneOf": [
@@ -2263,14 +2709,14 @@
               }
             }
           ],
-          "description": "onClick 的别名：白名单动作 set/toggle/add/reset/tick"
+          "description": "onClick 的别名：白名单动作（含 if/batch/clock 等）"
         }
       },
       "additionalProperties": false
     },
     "node_svg-line": {
       "title": "svg-line",
-      "description": "直线（连线、引脚、分割线）；颜色/虚线可绑定状态",
+      "description": "直线（连线、引脚、分割线）；颜色/虚线/流动效果可绑定状态",
       "type": "object",
       "required": [
         "type"
@@ -2300,11 +2746,11 @@
         },
         "fill": {
           "$ref": "#/$defs/svgValue",
-          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
+          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量、本地渐变引用 \"url(#gradientId)\"，或状态/表达式绑定对象 { state|expr, true, false, map? }"
         },
         "stroke": {
           "$ref": "#/$defs/svgValue",
-          "description": "描边色（同 fill 规则），支持状态/表达式绑定"
+          "description": "描边色（同 fill 规则，支持本地渐变 url(#gradientId) 与状态/表达式绑定）"
         },
         "strokeWidth": {
           "$ref": "#/$defs/svgValue",
@@ -2340,7 +2786,7 @@
         },
         "rotate": {
           "$ref": "#/$defs/svgValue",
-          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转"
         },
         "rotateX": {
           "$ref": "#/$defs/svgValue",
@@ -2350,13 +2796,17 @@
           "$ref": "#/$defs/svgValue",
           "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
         },
+        "clipPath": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：本地裁剪引用 \"url(#clipId)\"（引用 svg-defs 中的 svg-clipPath）或状态/表达式绑定对象"
+        },
         "transition": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?, delay?, properties? }；纯视觉过渡，不参与逻辑时钟"
         },
         "drag": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          "description": "可选受控拖拽：兼容单轴 { state, axis?: \"x\"|\"y\", min?, max?, step?, speed?, mode?: \"delta\"|\"absolute\" }；XY 双轴 { axis: \"xy\", xState, yState, xMin?, xMax?, yMin?, yMax?, xStep?, yStep?, speed?, mode? }；delta 按相对位移（起点锚定），absolute 写入指针 SVG 局部坐标"
         },
         "onHover": {
           "oneOf": [
@@ -2370,7 +2820,7 @@
               }
             }
           ],
-          "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          "description": "可选：指针移入图形时执行白名单动作（支持条件、if/batch/clock）"
         },
         "onHoverOut": {
           "oneOf": [
@@ -2398,7 +2848,11 @@
               }
             }
           ],
-          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
+          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick/if/batch/clock（也支持 action）；禁止任意 JS/其他事件"
+        },
+        "dashFlow": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选虚线流动动画（纯视觉，独立于逻辑时钟）：{ duration?: 1–10000ms（默认 800）, distance?: 1–500（默认 20，虚线偏移距离）, reverse?: boolean, easing?: linear/ease/ease-in/ease-out/ease-in-out, running?: boolean 或状态/表达式绑定 }"
         },
         "action": {
           "oneOf": [
@@ -2412,14 +2866,14 @@
               }
             }
           ],
-          "description": "onClick 的别名：白名单动作 set/toggle/add/reset/tick"
+          "description": "onClick 的别名：白名单动作（含 if/batch/clock 等）"
         }
       },
       "additionalProperties": false
     },
     "node_svg-polyline": {
       "title": "svg-polyline",
-      "description": "折线（连线路径、波形折线）",
+      "description": "折线（连线路径、波形折线）；points 支持状态/表达式绑定",
       "type": "object",
       "required": [
         "type",
@@ -2434,15 +2888,15 @@
         },
         "points": {
           "$ref": "#/$defs/svgValue",
-          "description": "点列表：\"x,y x,y ...\" 字符串、[x,y] 数组或数字数组，也支持状态绑定"
+          "description": "点列表：\"x,y x,y ...\" 字符串、[x,y] 数组或数字数组，也支持 { state } / { expr } 动态绑定（如 \"0,0 10,10 \" 表达式拼接）"
         },
         "fill": {
           "$ref": "#/$defs/svgValue",
-          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
+          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量、本地渐变引用 \"url(#gradientId)\"，或状态/表达式绑定对象 { state|expr, true, false, map? }"
         },
         "stroke": {
           "$ref": "#/$defs/svgValue",
-          "description": "描边色（同 fill 规则），支持状态/表达式绑定"
+          "description": "描边色（同 fill 规则，支持本地渐变 url(#gradientId) 与状态/表达式绑定）"
         },
         "strokeWidth": {
           "$ref": "#/$defs/svgValue",
@@ -2478,7 +2932,7 @@
         },
         "rotate": {
           "$ref": "#/$defs/svgValue",
-          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转"
         },
         "rotateX": {
           "$ref": "#/$defs/svgValue",
@@ -2488,13 +2942,17 @@
           "$ref": "#/$defs/svgValue",
           "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
         },
+        "clipPath": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：本地裁剪引用 \"url(#clipId)\"（引用 svg-defs 中的 svg-clipPath）或状态/表达式绑定对象"
+        },
         "transition": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?, delay?, properties? }；纯视觉过渡，不参与逻辑时钟"
         },
         "drag": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          "description": "可选受控拖拽：兼容单轴 { state, axis?: \"x\"|\"y\", min?, max?, step?, speed?, mode?: \"delta\"|\"absolute\" }；XY 双轴 { axis: \"xy\", xState, yState, xMin?, xMax?, yMin?, yMax?, xStep?, yStep?, speed?, mode? }；delta 按相对位移（起点锚定），absolute 写入指针 SVG 局部坐标"
         },
         "onHover": {
           "oneOf": [
@@ -2508,7 +2966,7 @@
               }
             }
           ],
-          "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          "description": "可选：指针移入图形时执行白名单动作（支持条件、if/batch/clock）"
         },
         "onHoverOut": {
           "oneOf": [
@@ -2536,7 +2994,11 @@
               }
             }
           ],
-          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
+          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick/if/batch/clock（也支持 action）；禁止任意 JS/其他事件"
+        },
+        "dashFlow": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选虚线流动动画（纯视觉，独立于逻辑时钟）：{ duration?: 1–10000ms（默认 800）, distance?: 1–500（默认 20，虚线偏移距离）, reverse?: boolean, easing?: linear/ease/ease-in/ease-out/ease-in-out, running?: boolean 或状态/表达式绑定 }"
         },
         "action": {
           "oneOf": [
@@ -2550,14 +3012,14 @@
               }
             }
           ],
-          "description": "onClick 的别名：白名单动作 set/toggle/add/reset/tick"
+          "description": "onClick 的别名：白名单动作（含 if/batch/clock 等）"
         }
       },
       "additionalProperties": false
     },
     "node_svg-polygon": {
       "title": "svg-polygon",
-      "description": "多边形（MOS 管、箭头头部、芯片定位缺口等）",
+      "description": "多边形（MOS 管、箭头头部、芯片定位缺口等）；points 支持动态绑定",
       "type": "object",
       "required": [
         "type",
@@ -2572,15 +3034,15 @@
         },
         "points": {
           "$ref": "#/$defs/svgValue",
-          "description": "点列表：\"x,y x,y ...\" 字符串、[x,y] 数组或数字数组，也支持状态绑定"
+          "description": "点列表：\"x,y x,y ...\" 字符串、[x,y] 数组或数字数组，也支持 { state } / { expr } 动态绑定"
         },
         "fill": {
           "$ref": "#/$defs/svgValue",
-          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
+          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量、本地渐变引用 \"url(#gradientId)\"，或状态/表达式绑定对象 { state|expr, true, false, map? }"
         },
         "stroke": {
           "$ref": "#/$defs/svgValue",
-          "description": "描边色（同 fill 规则），支持状态/表达式绑定"
+          "description": "描边色（同 fill 规则，支持本地渐变 url(#gradientId) 与状态/表达式绑定）"
         },
         "strokeWidth": {
           "$ref": "#/$defs/svgValue",
@@ -2616,7 +3078,7 @@
         },
         "rotate": {
           "$ref": "#/$defs/svgValue",
-          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转"
         },
         "rotateX": {
           "$ref": "#/$defs/svgValue",
@@ -2626,13 +3088,17 @@
           "$ref": "#/$defs/svgValue",
           "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
         },
+        "clipPath": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：本地裁剪引用 \"url(#clipId)\"（引用 svg-defs 中的 svg-clipPath）或状态/表达式绑定对象"
+        },
         "transition": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?, delay?, properties? }；纯视觉过渡，不参与逻辑时钟"
         },
         "drag": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          "description": "可选受控拖拽：兼容单轴 { state, axis?: \"x\"|\"y\", min?, max?, step?, speed?, mode?: \"delta\"|\"absolute\" }；XY 双轴 { axis: \"xy\", xState, yState, xMin?, xMax?, yMin?, yMax?, xStep?, yStep?, speed?, mode? }；delta 按相对位移（起点锚定），absolute 写入指针 SVG 局部坐标"
         },
         "onHover": {
           "oneOf": [
@@ -2646,7 +3112,7 @@
               }
             }
           ],
-          "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          "description": "可选：指针移入图形时执行白名单动作（支持条件、if/batch/clock）"
         },
         "onHoverOut": {
           "oneOf": [
@@ -2674,7 +3140,11 @@
               }
             }
           ],
-          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
+          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick/if/batch/clock（也支持 action）；禁止任意 JS/其他事件"
+        },
+        "dashFlow": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选虚线流动动画（纯视觉，独立于逻辑时钟）：{ duration?: 1–10000ms（默认 800）, distance?: 1–500（默认 20，虚线偏移距离）, reverse?: boolean, easing?: linear/ease/ease-in/ease-out/ease-in-out, running?: boolean 或状态/表达式绑定 }"
         },
         "action": {
           "oneOf": [
@@ -2688,14 +3158,14 @@
               }
             }
           ],
-          "description": "onClick 的别名：白名单动作 set/toggle/add/reset/tick"
+          "description": "onClick 的别名：白名单动作（含 if/batch/clock 等）"
         }
       },
       "additionalProperties": false
     },
     "node_svg-path": {
       "title": "svg-path",
-      "description": "任意路径（芯片定位缺口、自定义符号、曲线）；d 只允许 SVG path 命令与数字，必须以 M/m 开头",
+      "description": "任意路径（芯片定位缺口、自定义符号、曲线）；d 支持状态/表达式动态生成，只允许 SVG path 命令与数字，必须以 M/m 开头",
       "type": "object",
       "required": [
         "type",
@@ -2710,15 +3180,15 @@
         },
         "d": {
           "$ref": "#/$defs/svgValue",
-          "description": "SVG path d 属性（字符串，必须以 M/m 开头，支持状态绑定），如 \"M10 10 H60 V40 Z\""
+          "description": "SVG path d 属性：静态字符串（必须以 M/m 开头）或 { state } / { expr } 动态路径表达式，如 \"M10 10 H60 V40 Z\""
         },
         "fill": {
           "$ref": "#/$defs/svgValue",
-          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
+          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量、本地渐变引用 \"url(#gradientId)\"，或状态/表达式绑定对象 { state|expr, true, false, map? }"
         },
         "stroke": {
           "$ref": "#/$defs/svgValue",
-          "description": "描边色（同 fill 规则），支持状态/表达式绑定"
+          "description": "描边色（同 fill 规则，支持本地渐变 url(#gradientId) 与状态/表达式绑定）"
         },
         "strokeWidth": {
           "$ref": "#/$defs/svgValue",
@@ -2754,7 +3224,7 @@
         },
         "rotate": {
           "$ref": "#/$defs/svgValue",
-          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转"
         },
         "rotateX": {
           "$ref": "#/$defs/svgValue",
@@ -2764,13 +3234,17 @@
           "$ref": "#/$defs/svgValue",
           "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
         },
+        "clipPath": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：本地裁剪引用 \"url(#clipId)\"（引用 svg-defs 中的 svg-clipPath）或状态/表达式绑定对象"
+        },
         "transition": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?, delay?, properties? }；纯视觉过渡，不参与逻辑时钟"
         },
         "drag": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          "description": "可选受控拖拽：兼容单轴 { state, axis?: \"x\"|\"y\", min?, max?, step?, speed?, mode?: \"delta\"|\"absolute\" }；XY 双轴 { axis: \"xy\", xState, yState, xMin?, xMax?, yMin?, yMax?, xStep?, yStep?, speed?, mode? }；delta 按相对位移（起点锚定），absolute 写入指针 SVG 局部坐标"
         },
         "onHover": {
           "oneOf": [
@@ -2784,7 +3258,7 @@
               }
             }
           ],
-          "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          "description": "可选：指针移入图形时执行白名单动作（支持条件、if/batch/clock）"
         },
         "onHoverOut": {
           "oneOf": [
@@ -2812,7 +3286,11 @@
               }
             }
           ],
-          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
+          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick/if/batch/clock（也支持 action）；禁止任意 JS/其他事件"
+        },
+        "dashFlow": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选虚线流动动画（纯视觉，独立于逻辑时钟）：{ duration?: 1–10000ms（默认 800）, distance?: 1–500（默认 20，虚线偏移距离）, reverse?: boolean, easing?: linear/ease/ease-in/ease-out/ease-in-out, running?: boolean 或状态/表达式绑定 }"
         },
         "action": {
           "oneOf": [
@@ -2826,7 +3304,7 @@
               }
             }
           ],
-          "description": "onClick 的别名：白名单动作 set/toggle/add/reset/tick"
+          "description": "onClick 的别名：白名单动作（含 if/batch/clock 等）"
         }
       },
       "additionalProperties": false
@@ -2880,11 +3358,11 @@
         },
         "fill": {
           "$ref": "#/$defs/svgValue",
-          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态/表达式绑定对象 { state|expr, true, false, map? }"
+          "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量、本地渐变引用 \"url(#gradientId)\"，或状态/表达式绑定对象 { state|expr, true, false, map? }"
         },
         "stroke": {
           "$ref": "#/$defs/svgValue",
-          "description": "描边色（同 fill 规则），支持状态/表达式绑定"
+          "description": "描边色（同 fill 规则，支持本地渐变 url(#gradientId) 与状态/表达式绑定）"
         },
         "strokeWidth": {
           "$ref": "#/$defs/svgValue",
@@ -2920,7 +3398,7 @@
         },
         "rotate": {
           "$ref": "#/$defs/svgValue",
-          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          "description": "旋转角度（度，-3600–3600，支持状态/表达式绑定）；默认绕图形中心旋转"
         },
         "rotateX": {
           "$ref": "#/$defs/svgValue",
@@ -2930,13 +3408,17 @@
           "$ref": "#/$defs/svgValue",
           "description": "旋转中心 y（可选，数字或状态/表达式绑定；不写时自动取图形中心）"
         },
+        "clipPath": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：本地裁剪引用 \"url(#clipId)\"（引用 svg-defs 中的 svg-clipPath）或状态/表达式绑定对象"
+        },
         "transition": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?: linear/ease/ease-in/ease-out/ease-in-out, delay?: 0–5000, properties?: [\"fill\",\"stroke\",\"stroke-width\",\"opacity\",\"transform\",...] }；适合 LED 颜色、线路变色、透明度等平滑变化"
+          "description": "可选：CSS 过渡动画对象 { duration: 1–5000(ms), easing?, delay?, properties? }；纯视觉过渡，不参与逻辑时钟"
         },
         "drag": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：受控拖拽对象 { state: 数字状态键, axis?: \"x\"|\"y\"（默认 x）, min?, max?, step?, speed? }；按住拖动图形修改 state 数值（如滑块、游标、元件位置）"
+          "description": "可选受控拖拽：兼容单轴 { state, axis?: \"x\"|\"y\", min?, max?, step?, speed?, mode?: \"delta\"|\"absolute\" }；XY 双轴 { axis: \"xy\", xState, yState, xMin?, xMax?, yMin?, yMax?, xStep?, yStep?, speed?, mode? }；delta 按相对位移（起点锚定），absolute 写入指针 SVG 局部坐标"
         },
         "onHover": {
           "oneOf": [
@@ -2950,7 +3432,7 @@
               }
             }
           ],
-          "description": "可选：指针移入图形时执行白名单动作（set/toggle/add/reset，也支持表达式值）"
+          "description": "可选：指针移入图形时执行白名单动作（支持条件、if/batch/clock）"
         },
         "onHoverOut": {
           "oneOf": [
@@ -2978,7 +3460,7 @@
               }
             }
           ],
-          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick（也支持 action）；禁止任意 JS/其他事件"
+          "description": "可选：点击图形执行白名单动作 set/toggle/add/reset/tick/if/batch/clock（也支持 action）；禁止任意 JS/其他事件"
         },
         "action": {
           "oneOf": [
@@ -2992,7 +3474,7 @@
               }
             }
           ],
-          "description": "onClick 的别名：白名单动作 set/toggle/add/reset/tick"
+          "description": "onClick 的别名：白名单动作（含 if/batch/clock 等）"
         }
       },
       "additionalProperties": false
@@ -3002,7 +3484,8 @@
       "description": "SVG 图形分组：children 放多个 svg-* 图形，可统一 fill/stroke/strokeWidth/opacity/transform/rotate，可整体绑定点击动作",
       "type": "object",
       "required": [
-        "type"
+        "type",
+        "children"
       ],
       "properties": {
         "type": {
@@ -3047,6 +3530,10 @@
           "$ref": "#/$defs/svgValue",
           "description": "整组旋转中心 y（可选）"
         },
+        "clipPath": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：整组裁剪引用 \"url(#clipId)\" 或状态/表达式绑定"
+        },
         "onClick": {
           "oneOf": [
             {
@@ -3059,7 +3546,7 @@
               }
             }
           ],
-          "description": "可选：点击整组执行白名单动作"
+          "description": "可选：点击整组执行白名单动作（含条件/if/batch/clock）"
         },
         "onHover": {
           "oneOf": [
@@ -3095,14 +3582,67 @@
         },
         "drag": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：受控拖拽对象 { state, axis?: \"x\"|\"y\", min?, max?, step?, speed? }"
+          "description": "可选：受控拖拽对象（单轴 state/axis x|y 或 XY xState/yState；mode delta|absolute；详见协议说明）"
         },
         "children": {
           "type": "array",
+          "minItems": 1,
           "items": {
-            "$ref": "#/$defs/svgNode"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/node_svg-rect"
+              },
+              {
+                "$ref": "#/$defs/node_svg-circle"
+              },
+              {
+                "$ref": "#/$defs/node_svg-ellipse"
+              },
+              {
+                "$ref": "#/$defs/node_svg-line"
+              },
+              {
+                "$ref": "#/$defs/node_svg-polyline"
+              },
+              {
+                "$ref": "#/$defs/node_svg-polygon"
+              },
+              {
+                "$ref": "#/$defs/node_svg-path"
+              },
+              {
+                "$ref": "#/$defs/node_svg-text"
+              },
+              {
+                "$ref": "#/$defs/node_svg-g"
+              },
+              {
+                "$ref": "#/$defs/node_svg-arrow"
+              },
+              {
+                "$ref": "#/$defs/node_svg-grid"
+              },
+              {
+                "$ref": "#/$defs/node_svg-use"
+              },
+              {
+                "$ref": "#/$defs/node_svg-linearGradient"
+              },
+              {
+                "$ref": "#/$defs/node_svg-radialGradient"
+              },
+              {
+                "$ref": "#/$defs/node_svg-clipPath"
+              },
+              {
+                "$ref": "#/$defs/node_svg-symbol"
+              },
+              {
+                "$ref": "#/$defs/svgRepeat"
+              }
+            ]
           },
-          "description": "SVG 子节点数组（只能是 svg-* 图形节点）"
+          "description": "分组内 SVG 子节点数组：可绘制图形（含 svg-use）、svg-defs 定义或 repeat 循环"
         },
         "action": {
           "oneOf": [
@@ -3116,7 +3656,7 @@
               }
             }
           ],
-          "description": "onClick 的别名：白名单动作 set/toggle/add/reset/tick"
+          "description": "onClick 的别名：白名单动作（含 if/batch/clock 等）"
         }
       },
       "additionalProperties": false
@@ -3153,7 +3693,7 @@
         },
         "stroke": {
           "$ref": "#/$defs/svgValue",
-          "description": "箭头颜色（颜色字符串/var(--ui-*)/绑定对象）"
+          "description": "箭头颜色（颜色字符串/var(--ui-*)/本地渐变 url(#id)/绑定对象）"
         },
         "color": {
           "$ref": "#/$defs/svgValue",
@@ -3195,6 +3735,10 @@
           "$ref": "#/$defs/svgValue",
           "description": "旋转中心 y（可选）"
         },
+        "clipPath": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：裁剪引用 \"url(#clipId)\" 或绑定"
+        },
         "onClick": {
           "oneOf": [
             {
@@ -3207,7 +3751,7 @@
               }
             }
           ],
-          "description": "可选点击动作（白名单 set/toggle/add/reset/tick）"
+          "description": "可选点击动作（白名单 set/toggle/add/reset/tick/if/batch/clock）"
         },
         "onHover": {
           "oneOf": [
@@ -3243,7 +3787,11 @@
         },
         "drag": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：受控拖拽对象 { state, axis?, min?, max?, step?, speed? }"
+          "description": "可选：受控拖拽对象（单轴或 XY、delta 或 absolute）"
+        },
+        "dashFlow": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选虚线流动动画（纯视觉，独立于逻辑时钟）：{ duration?: 1–10000ms（默认 800）, distance?: 1–500（默认 20，虚线偏移距离）, reverse?: boolean, easing?: linear/ease/ease-in/ease-out/ease-in-out, running?: boolean 或状态/表达式绑定 }"
         },
         "action": {
           "oneOf": [
@@ -3257,7 +3805,7 @@
               }
             }
           ],
-          "description": "onClick 的别名：白名单动作 set/toggle/add/reset/tick"
+          "description": "onClick 的别名：白名单动作（含 if/batch/clock 等）"
         }
       },
       "additionalProperties": false
@@ -3328,13 +3876,17 @@
           "$ref": "#/$defs/svgValue",
           "description": "旋转中心 y（可选）"
         },
+        "clipPath": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：裁剪引用 \"url(#clipId)\" 或绑定"
+        },
         "transition": {
           "$ref": "#/$defs/svgValue",
           "description": "可选：CSS 过渡动画对象"
         },
         "drag": {
           "$ref": "#/$defs/svgValue",
-          "description": "可选：受控拖拽对象"
+          "description": "可选：受控拖拽对象（单轴或 XY、delta 或 absolute）"
         },
         "onHover": {
           "oneOf": [
@@ -3363,6 +3915,498 @@
             }
           ],
           "description": "可选：指针移出时执行白名单动作"
+        }
+      },
+      "additionalProperties": false
+    },
+    "node_svg-defs": {
+      "title": "svg-defs",
+      "description": "SVG 本地定义容器：放渐变（svg-linearGradient/svg-radialGradient）、裁剪（svg-clipPath）与可复用符号（svg-symbol），不直接绘制；引用只用本地 url(#id) 或 svg-use.ref=\"#id\"，禁止外部资源",
+      "type": "object",
+      "required": [
+        "type",
+        "children"
+      ],
+      "properties": {
+        "type": {
+          "const": "svg-defs"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "children": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/node_svg-linearGradient"
+              },
+              {
+                "$ref": "#/$defs/node_svg-radialGradient"
+              },
+              {
+                "$ref": "#/$defs/node_svg-clipPath"
+              },
+              {
+                "$ref": "#/$defs/node_svg-symbol"
+              }
+            ]
+          },
+          "description": "定义节点数组（1–40 个）：渐变、裁剪、符号"
+        }
+      },
+      "additionalProperties": false
+    },
+    "node_svg-linearGradient": {
+      "title": "svg-linearGradient",
+      "description": "受限线性渐变定义（必须放在 svg-defs 内，仅本地使用）：通过 fill/stroke: \"url(#渐变id)\" 引用；至少 1 个 svg-stop",
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "x1",
+        "y1",
+        "x2",
+        "y2",
+        "children"
+      ],
+      "properties": {
+        "type": {
+          "const": "svg-linearGradient"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "id": {
+          "type": "string",
+          "description": "渐变唯一 id（字母开头，仅字母数字 _ -，≤64 字符）"
+        },
+        "x1": {
+          "$ref": "#/$defs/svgValue",
+          "description": "起点 x，支持数字（0–1 或用户坐标）或百分比字符串 \"0%\""
+        },
+        "y1": {
+          "$ref": "#/$defs/svgValue",
+          "description": "起点 y"
+        },
+        "x2": {
+          "$ref": "#/$defs/svgValue",
+          "description": "终点 x"
+        },
+        "y2": {
+          "$ref": "#/$defs/svgValue",
+          "description": "终点 y"
+        },
+        "gradientUnits": {
+          "type": "string",
+          "enum": [
+            "objectBoundingBox",
+            "userSpaceOnUse"
+          ],
+          "description": "可选：objectBoundingBox（默认）或 userSpaceOnUse"
+        },
+        "spreadMethod": {
+          "type": "string",
+          "enum": [
+            "pad",
+            "reflect",
+            "repeat"
+          ],
+          "description": "可选：pad（默认）/reflect/repeat"
+        },
+        "children": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/node_svg-stop"
+          },
+          "description": "svg-stop 色标数组（1–20 个）"
+        }
+      },
+      "additionalProperties": false
+    },
+    "node_svg-radialGradient": {
+      "title": "svg-radialGradient",
+      "description": "受限径向渐变定义（必须放在 svg-defs 内，仅本地使用）：通过 fill/stroke: \"url(#渐变id)\" 引用；至少 1 个 svg-stop",
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "children"
+      ],
+      "properties": {
+        "type": {
+          "const": "svg-radialGradient"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "id": {
+          "type": "string",
+          "description": "渐变唯一 id（字母开头，≤64 字符）"
+        },
+        "cx": {
+          "$ref": "#/$defs/svgValue",
+          "description": "圆心 x（默认 0.5 或 \"50%\"）"
+        },
+        "cy": {
+          "$ref": "#/$defs/svgValue",
+          "description": "圆心 y"
+        },
+        "r": {
+          "$ref": "#/$defs/svgValue",
+          "description": "半径"
+        },
+        "fx": {
+          "$ref": "#/$defs/svgValue",
+          "description": "焦点 x，可选"
+        },
+        "fy": {
+          "$ref": "#/$defs/svgValue",
+          "description": "焦点 y，可选"
+        },
+        "gradientUnits": {
+          "type": "string",
+          "enum": [
+            "objectBoundingBox",
+            "userSpaceOnUse"
+          ],
+          "description": "可选：objectBoundingBox（默认）或 userSpaceOnUse"
+        },
+        "spreadMethod": {
+          "type": "string",
+          "enum": [
+            "pad",
+            "reflect",
+            "repeat"
+          ],
+          "description": "可选：pad（默认）/reflect/repeat"
+        },
+        "children": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/node_svg-stop"
+          },
+          "description": "svg-stop 色标数组（1–20 个）"
+        }
+      },
+      "additionalProperties": false
+    },
+    "node_svg-stop": {
+      "title": "svg-stop",
+      "description": "渐变色标（只能作为 svg-linearGradient / svg-radialGradient 的子节点）",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "svg-stop"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "offset": {
+          "$ref": "#/$defs/svgValue",
+          "description": "色标位置：0–1 数字或百分比字符串 \"0%\"–\"100%\""
+        },
+        "stopColor": {
+          "$ref": "#/$defs/svgValue",
+          "description": "颜色（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、var(--ui-*)，不允许 url()），支持状态/表达式绑定"
+        },
+        "stopOpacity": {
+          "$ref": "#/$defs/svgValue",
+          "description": "透明度 0–1，支持绑定"
+        }
+      },
+      "additionalProperties": false
+    },
+    "node_svg-clipPath": {
+      "title": "svg-clipPath",
+      "description": "受限裁剪区域定义（必须放在 svg-defs 内，仅本地使用）：图形等通过 clipPath: \"url(#裁剪id)\" 引用；裁剪形状不直接渲染",
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "children"
+      ],
+      "properties": {
+        "type": {
+          "const": "svg-clipPath"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "id": {
+          "type": "string",
+          "description": "裁剪唯一 id（字母开头，≤64 字符）"
+        },
+        "children": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/node_svg-rect"
+              },
+              {
+                "$ref": "#/$defs/node_svg-circle"
+              },
+              {
+                "$ref": "#/$defs/node_svg-ellipse"
+              },
+              {
+                "$ref": "#/$defs/node_svg-line"
+              },
+              {
+                "$ref": "#/$defs/node_svg-polyline"
+              },
+              {
+                "$ref": "#/$defs/node_svg-polygon"
+              },
+              {
+                "$ref": "#/$defs/node_svg-path"
+              },
+              {
+                "$ref": "#/$defs/node_svg-text"
+              },
+              {
+                "$ref": "#/$defs/node_svg-g"
+              },
+              {
+                "$ref": "#/$defs/node_svg-arrow"
+              },
+              {
+                "$ref": "#/$defs/node_svg-grid"
+              }
+            ]
+          },
+          "description": "裁剪形状数组（1–100 个可绘制图形，不含 svg-use/svg-defs）"
+        }
+      },
+      "additionalProperties": false
+    },
+    "node_svg-symbol": {
+      "title": "svg-symbol",
+      "description": "可复用局部图形符号定义（必须放在 svg-defs 内）：定义一次图形，通过 svg-use 引用；符号内不能嵌套 svg-defs/svg-use 防止递归；符号内节点不直接响应事件，交互写在 svg-use 或普通图形上",
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "children"
+      ],
+      "properties": {
+        "type": {
+          "const": "svg-symbol"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "id": {
+          "type": "string",
+          "description": "符号唯一 id（字母开头，≤64 字符）"
+        },
+        "viewBox": {
+          "type": "string",
+          "description": "可选：符号自身坐标系 \"minX minY width height\"（宽高必须 >0）"
+        },
+        "children": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/node_svg-rect"
+              },
+              {
+                "$ref": "#/$defs/node_svg-circle"
+              },
+              {
+                "$ref": "#/$defs/node_svg-ellipse"
+              },
+              {
+                "$ref": "#/$defs/node_svg-line"
+              },
+              {
+                "$ref": "#/$defs/node_svg-polyline"
+              },
+              {
+                "$ref": "#/$defs/node_svg-polygon"
+              },
+              {
+                "$ref": "#/$defs/node_svg-path"
+              },
+              {
+                "$ref": "#/$defs/node_svg-text"
+              },
+              {
+                "$ref": "#/$defs/node_svg-g"
+              },
+              {
+                "$ref": "#/$defs/node_svg-arrow"
+              },
+              {
+                "$ref": "#/$defs/node_svg-grid"
+              },
+              {
+                "$ref": "#/$defs/svgRepeat"
+              }
+            ]
+          },
+          "description": "符号内容图形节点数组（1–200 个，支持下限 repeat；不含 svg-defs/svg-use）"
+        }
+      },
+      "additionalProperties": false
+    },
+    "node_svg-use": {
+      "title": "svg-use",
+      "description": "复用 svg-symbol：在可见位置引用一个本地符号，可设置 x/y/width/height、填充描边、透明度、变换、裁剪、过渡、事件与拖拽",
+      "type": "object",
+      "required": [
+        "type",
+        "ref"
+      ],
+      "properties": {
+        "type": {
+          "const": "svg-use"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "ref": {
+          "type": "string",
+          "description": "要引用的 svg-symbol id：写 \"#symbolId\" 或 \"symbolId\"（必须存在于同一个 svg-defs 中）"
+        },
+        "x": {
+          "$ref": "#/$defs/svgValue",
+          "description": "放置 x（默认 0，可绑定）"
+        },
+        "y": {
+          "$ref": "#/$defs/svgValue",
+          "description": "放置 y（默认 0，可绑定）"
+        },
+        "width": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选宽度（正数），可绑定"
+        },
+        "height": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选高度（正数），可绑定"
+        },
+        "fill": {
+          "$ref": "#/$defs/svgValue",
+          "description": "填充色/本地渐变/绑定，可选"
+        },
+        "stroke": {
+          "$ref": "#/$defs/svgValue",
+          "description": "描边色/本地渐变/绑定，可选"
+        },
+        "strokeWidth": {
+          "$ref": "#/$defs/svgValue",
+          "description": "线宽 0–100，可绑定"
+        },
+        "opacity": {
+          "$ref": "#/$defs/svgValue",
+          "description": "透明度 0–1，可绑定"
+        },
+        "fillOpacity": {
+          "$ref": "#/$defs/svgValue",
+          "description": "填充透明度 0–1，可绑定"
+        },
+        "strokeOpacity": {
+          "$ref": "#/$defs/svgValue",
+          "description": "描边透明度 0–1，可绑定"
+        },
+        "transform": {
+          "$ref": "#/$defs/svgValue",
+          "description": "变换字符串，可绑定"
+        },
+        "rotate": {
+          "$ref": "#/$defs/svgValue",
+          "description": "旋转角度（度），可绑定"
+        },
+        "rotateX": {
+          "$ref": "#/$defs/svgValue",
+          "description": "旋转中心 x（可选）"
+        },
+        "rotateY": {
+          "$ref": "#/$defs/svgValue",
+          "description": "旋转中心 y（可选）"
+        },
+        "clipPath": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：裁剪引用 \"url(#clipId)\" 或绑定"
+        },
+        "onClick": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              }
+            }
+          ],
+          "description": "可选：点击实例执行白名单动作（含 if/batch/clock）"
+        },
+        "onHover": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              }
+            }
+          ],
+          "description": "可选：指针移入实例时执行白名单动作"
+        },
+        "onHoverOut": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              }
+            }
+          ],
+          "description": "可选：指针移出实例时执行白名单动作"
+        },
+        "transition": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：CSS 过渡动画对象"
+        },
+        "drag": {
+          "$ref": "#/$defs/svgValue",
+          "description": "可选：受控拖拽对象（单轴或 XY、delta 或 absolute）"
+        },
+        "action": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              }
+            }
+          ],
+          "description": "onClick 的别名：白名单动作（含 if/batch/clock 等）"
         }
       },
       "additionalProperties": false
