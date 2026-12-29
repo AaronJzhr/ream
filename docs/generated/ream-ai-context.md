@@ -1,0 +1,285 @@
+# Ream AI 上下文包（单文件版 · v0.9.0）
+
+> 这是给 AI 的「Ream 笔记生成说明书」，不是一篇要渲染的笔记。请完整读取本文件后再开始生成。
+> 本文件由 `npm run ai:resources` 从 `src/lib/uiSchemaData.ts` 自动生成；当前支持 21 种声明式节点、88 个图标。
+
+## 0. 硬性规则
+
+1. 知识正文用普通 Markdown（标题/列表/表格/公式/代码/图片/引用）；需要交互时再用 ream-ui 围栏。
+2. 能用声明式 UI 组合表达就用声明式 UI；节点、字段、图标名必须来自本清单与 icons 文件。
+3. 所有按钮/开关/滑块/选择器必须绑定 state 或动作，不要放无功能的装饰按钮。
+4. 复杂 SVG / Canvas / 硬件仿真才用本地 HTML 沙箱组件，并提供完整 manifest.json + index.html。
+5. 不要引用不存在的节点、图标、字段或本地组件；不确定就查本文件或直接说明不支持。
+
+## 1. 渲染模式与结构
+
+- **预览**（`mode=preview`）：渲染 Markdown、公式、代码高亮、表格、本地图片与交互组件
+- **编辑**（`mode=edit`）：Milkdown 实时渲染单页反向编辑，已支持行内源码纯文本与 HTML 块
+- **源码**（`mode=source`）：纯文本 Markdown 源码编辑
+
+- **声明式 UI**（围栏 `ream-ui`，declarative）：同一围栏块里写 { "type": "card", ... } 的受限 JSON；由宿主 React 用 --ui-* 设计 token 渲染
+- **本地 HTML 沙箱组件**（围栏 `ream-ui`，local-html）：同一围栏块里写 { "component": "目录名", "props": {...} }；读取文档同目录 components/<id>/manifest.json + index.html，在 sandbox="allow-scripts" 的隔离 iframe 中运行
+
+## 2. 声明式 UI 协议
+
+- 围栏：使用 `ream-ui` 围栏包裹合法 JSON（双引号、无注释、无尾随逗号）。
+- 根节点通常用 `card`；顶层可带 `state` 初始状态对象。
+- 不能同时写 `component` 和 `type`。
+- 状态绑定：控件用 `bind: "state键名"`；非控件用 `value` / `checked` 初始值。
+- 动作白名单：`set` / `toggle` / `add` / `reset`。set 写值；toggle 翻转布尔；add 数字加减可带 min/max；reset 恢复初始 state（带 state 时只重置该键）
+- 文本绑定：字符串/数字/布尔，或 `{ "state": "键名", "map": {...}, "true": "...", "false": "...", "prefix": "...", "suffix": "..." }`
+- 条件显隐：`"visibleWhen": { "state": "键名", "equals": ..., "notEquals": ..., "in": [...], "truthy": true/false, "falsy": true/false }`
+- 限制：最多 800 个节点、嵌套 ≤ 30 层；本地 HTML 组件名 ≤ 80 字符、manifest ≤ 131072 字节、html ≤ 4194304 字节。
+- 禁止：JS 表达式、函数、eval、`formatter` 函数、网络请求、`__proto__` / `constructor` / `prototype` 等危险键。
+
+### 2.1 节点字段表
+
+#### `card`（布局）
+带细边框和轻微阴影的卡片容器，是整个声明式组件的常用根节点
+
+  - `title`（text）：卡片标题（支持状态绑定文本）
+  - `description`（text）：卡片副标题 / 说明
+  - `children`（nodes）：卡片内容子节点数组
+
+#### `row`（布局）
+横向弹性布局容器
+
+  - `children`（nodes）：子节点数组
+  - `gap`（any）：间距，如 8 或 "12px"
+  - `align`（string）：交叉轴对齐：start/center/end/stretch/baseline
+  - `justify`（string）：主轴对齐：start/center/end/between/around/evenly
+  - `wrap`（boolean）：是否允许换行
+
+#### `column`（布局）
+纵向弹性布局容器
+
+  - `children`（nodes）：子节点数组
+  - `gap`（any）：间距，如 10 或 "12px"
+  - `align`（string）：交叉轴对齐：start/center/end/stretch/baseline
+  - `justify`（string）：主轴对齐：start/center/end/between/around/evenly
+  - `wrap`（boolean）：是否允许换行
+
+#### `grid`（布局）
+等宽网格布局容器
+
+  - `children`（nodes）：子节点数组
+  - `columns`（number）：列数，1–6，默认 2
+  - `gap`（any）：间距，如 10 或 "12px"
+
+#### `divider`（布局）
+分割线（横向或纵向）
+
+  - `orientation`（string）：horizontal（默认）或 vertical；可选值：`horizontal` / `vertical`
+
+#### `title`（文本）
+小标题文本
+
+  - `text`（text）：标题文字（也兼容 title/label 字段）
+
+#### `text`（文本）
+正文文本
+
+  - `text`（text）：正文文字（支持状态绑定文本）
+
+#### `label`（文本）
+字段标签 / 小号粗文本
+
+  - `text`（text）：标签文字
+
+#### `caption`（文本）
+辅助说明小字
+
+  - `text`（text）：说明文字
+
+#### `badge`（状态）
+胶囊状态标签
+
+  - `text`（text）：标签文字（支持状态绑定文本）
+  - `variant`（string）：default/secondary/outline/success/warning/danger/accent；可选值：`default` / `secondary` / `outline` / `success` / `warning` / `danger` / `accent`
+
+#### `icon`（基础动作）
+Lucide 线性图标；只允许 docs/generated/ream-icons.json 中列出的静态图标名
+
+  - `name`（iconName（必填））：图标名（kebab-case，例如 "cpu"、"circuit-board"）
+  - `size`（size）：xs/sm/md/lg，默认 md；可选值：`xs` / `sm` / `md` / `lg`
+  - `color`（iconColor）：语义色；可选值：`default` / `muted` / `primary` / `accent` / `success` / `warning` / `danger`
+  - `strokeWidth`（number）：线宽 1–3，默认 1.75
+  - `label`（text）：无障碍名称；不写则视为装饰图标（aria-hidden）
+
+#### `button`（基础动作）
+可点击按钮，通过 onClick/action 执行白名单动作
+
+  - `text`（text）：按钮文字（支持状态绑定文本）
+  - `variant`（string）：default/secondary/outline/ghost/destructive；可选值：`default` / `secondary` / `outline` / `ghost` / `destructive`
+  - `size`（size）：sm/md/lg，默认 md；可选值：`sm` / `md` / `lg`
+  - `icon`（iconName）：可选：图标名（如 "power"）
+  - `iconPosition`（string）：图标位置 left（默认）或 right；可选值：`left` / `right`
+  - `fullWidth`（boolean）：是否占满整行
+  - `disabled`（boolean）：是否禁用；也支持 { "state": "键名" }
+  - `onClick`（actions）：点击执行的动作为动作对象或动作数组（也兼容 action）
+
+#### `switch`（基础动作）
+开关，绑定布尔状态
+
+  - `label`（text）：左侧标签
+  - `bind`（string）：绑定的 state 键名（布尔）
+  - `checked`（boolean）：未绑定时的初始值
+  - `disabled`（boolean）：是否禁用
+  - `onChange`（actions）：切换后的额外动作
+
+#### `checkbox`（基础动作）
+复选框，绑定布尔状态
+
+  - `label`（text）：标签文字
+  - `bind`（string）：绑定的 state 键名（布尔）
+  - `checked`（boolean）：未绑定时的初始值
+  - `disabled`（boolean）：是否禁用
+  - `onChange`（actions）：切换后的额外动作
+
+#### `slider`（输入）
+滑块，绑定数字状态
+
+  - `label`（text）：标签文字
+  - `bind`（string）：绑定的 state 键名（数字）
+  - `value`（number）：未绑定时的初始值
+  - `min`（number）：最小值，默认 0
+  - `max`（number）：最大值，默认 100
+  - `step`（number）：步长，默认 1
+  - `unit`（string）：数值后缀，如 "%" 或 " °C"
+  - `showValue`（boolean）：是否显示当前值，默认 true
+  - `disabled`（boolean）：是否禁用
+  - `onChange`（actions）：改变后的额外动作
+
+#### `input`（输入）
+单行输入框，绑定字符串或数字状态
+
+  - `label`（text）：标签文字
+  - `bind`（string）：绑定的 state 键名
+  - `value`（any）：未绑定时的初始值
+  - `inputType`（string）：text（默认）/number/password；可选值：`text` / `number` / `password`
+  - `placeholder`（string）：占位提示
+  - `min`（number）：number 类型的最小值
+  - `max`（number）：number 类型的最大值
+  - `step`（number）：number 类型的步长
+  - `maxLength`（number）：最大输入长度
+  - `unit`（string）：输入框右侧单位
+  - `disabled`（boolean）：是否禁用
+  - `onChange`（actions）：输入后的额外动作
+
+#### `select`（输入）
+下拉选择框，绑定选中项的值
+
+  - `label`（text）：标签文字
+  - `bind`（string）：绑定的 state 键名
+  - `value`（any）：未绑定时的初始值
+  - `options`（options）：选项数组：字符串/数字/布尔，或 { label, value, disabled }
+  - `disabled`（boolean）：是否禁用
+  - `onChange`（actions）：选择后的额外动作
+
+#### `segmented`（输入）
+分段选择器，绑定选中项的值
+
+  - `label`（text）：标签文字
+  - `bind`（string）：绑定的 state 键名
+  - `value`（any）：未绑定时的初始值
+  - `options`（options）：选项数组：字符串/数字/布尔，或 { label, value, disabled }
+  - `disabled`（boolean）：是否禁用
+  - `onChange`（actions）：切换后的额外动作
+
+#### `progress`（状态）
+进度条，可绑定数字状态
+
+  - `label`（text）：标签文字
+  - `bind`（string）：绑定的 state 键名（数字）
+  - `value`（number）：当前值，默认 0
+  - `max`（number）：最大值，默认 100
+  - `showValue`（boolean）：是否显示百分比，默认 true
+
+#### `alert`（状态）
+提示框，支持 info/success/warning/danger 四种语义
+
+  - `variant`（string）：info（默认）/success/warning/danger；可选值：`info` / `success` / `warning` / `danger`
+  - `title`（text）：标题
+  - `text`（text）：正文（支持状态绑定文本）
+  - `children`（nodes）：可选子节点
+
+#### `statistic`（数据摘要）
+统计数值展示卡片
+
+  - `label`（text）：指标名称
+  - `value`（any）：数值或绑定对象
+  - `bind`（string）：绑定的 state 键名（优先于 value）
+  - `prefix`（string）：数值前缀
+  - `suffix`（string）：数值后缀，如 " V"、" %"
+
+## 3. 图标清单（共 88 个）
+
+只允许使用下面列出的 kebab-case 名称。`icon` 节点写法：`{ "type": "icon", "name": "cpu", "size": "xs|sm|md|lg", "color": "default|muted|primary|accent|success|warning|danger", "strokeWidth": 1, "label": "可选无障碍名称" }`；`button` 可加 `"icon": "power"` 和 `"iconPosition": "left|right"`。
+
+- **通用操作**（11）：`plus` 添加 / 加号、`minus` 减少 / 减号、`x` 关闭 / 取消、`check` 确认 / 勾选、`copy` 复制、`clipboard` 剪贴板、`trash-2` 删除、`pencil` 编辑、`save` 保存、`download` 下载 / 导入、`upload` 上传 / 导出
+- **文件及目录**（9）：`file` 文件、`folder` 文件夹、`folder-open` 打开的文件夹、`file-text` 文本文档、`file-code` 代码文件、`file-json` JSON 文件、`file-image` 图片文件、`file-archive` 压缩文件、`files` 多个文件 / 目录
+- **导航**（10）：`chevron-right` 向右、`chevron-down` 向下、`chevron-left` 向左、`chevron-up` 向上、`arrow-left` 左箭头、`arrow-right` 右箭头、`arrow-up` 上箭头、`arrow-down` 下箭头、`menu` 菜单、`more-horizontal` 更多
+- **数据**（8）：`table` 表格、`chart-bar` 柱状图、`chart-line` 折线图、`chart-pie` 饼图、`database` 数据库、`list` 列表、`list-checks` 检查清单、`grid-2x2` 网格
+- **状态**（8）：`info` 信息、`circle-check` 成功 / 已通过、`circle-alert` 警告 / 注意、`triangle-alert` 危险警告、`circle-x` 失败 / 错误、`loader-circle` 加载中、`lock` 锁定、`unlock` 解锁
+- **播放与时间**（7）：`play` 播放 / 开始、`pause` 暂停、`square` 停止、`rotate-ccw` 重置 / 撤销、`refresh-cw` 刷新 / 重载、`timer` 定时器、`clock` 时钟
+- **工具**（8）：`search` 搜索、`filter` 筛选、`settings` 设置、`sliders-horizontal` 参数调节、`maximize` 最大化 / 展开、`minimize` 最小化 / 收起、`link` 链接、`external-link` 外部链接
+- **教学与开发**（10）：`book-open` 阅读 / 教材、`graduation-cap` 学习 / 课程、`lightbulb` 提示 / 要点、`code` 代码、`terminal` 终端、`cpu` 处理器 / MCU、`circuit-board` 电路板、`bug` 调试 / 问题、`git-branch` 分支、`binary` 二进制 / 数据
+- **通信及硬件**（10）：`wifi` Wi-Fi / 无线、`radio` 射频 / 接收、`network` 网络、`usb` USB、`plug` 插头 / 连接、`zap` 电源 / 电平、`thermometer` 温度 / 传感器、`power` 电源开关、`toggle-left` 开关（左）、`toggle-right` 开关（右）
+- **方向和主题**（7）：`sun` 亮色 / 太阳、`moon` 暗色 / 月亮、`monitor` 跟随系统 / 屏幕、`eye` 显示 / 查看、`eye-off` 隐藏、`panel-left` 左侧栏、`panel-right` 右侧栏
+
+## 4. 本地 HTML 沙箱组件（仅复杂 SVG/Canvas/仿真）
+
+- 围栏 JSON：`{ "component": "组件目录名", "props": { ... } }`
+- 文件位置：`<文档同级>/components/<组件目录名>/manifest.json` + `index.html`（单文件内联 CSS/JS）
+- manifest 示例：`{ "id": "gpio-led", "name": "GPIO 输出小灯", "version": "1.0.0", "description": "说明", "height": 240, "props": { "pin": { "type": "number", "default": 13, "label": "GPIO 引脚" } } }`
+- 组件通过 `window.__REAM_PROPS__`（兼容旧 `window.__MDTOOL_PROPS__`）读取合并后的 props；样式使用 `--ui-*` token（如 `--ui-background`、`--ui-surface`、`--ui-text`、`--ui-border`、`--ui-primary`、`--ui-accent`、`--ui-danger`、`--ui-radius`、`--ui-font-family`）或内联 CSS。
+- 安全：sandbox: sandbox="allow-scripts"（绝不给 allow-same-origin）；csp: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'；themeSync: 宿主注入 --ui-* token；主题变化通过 postMessage({type:"ream:theme", tokens}) 同步（同时发旧 mdtool:theme 兼容），不重建 iframe；resize: 仅接受组件发来的 ream:resize（兼容旧 mdtool:resize）高度消息（80–1200）；localOnly: 只读取文档同目录 components/<id>/，不做联网组件库、全局组件库或 zip 管理页
+- AI 输出 HTML 组件时必须同时给出 `manifest.json` 和 `index.html` 的完整内容；不能引用网络资源。
+
+## 5. 最小示例
+
+### 5.1 声明式 UI（复制到 .md 的围栏块）
+
+```ream-ui
+{
+  "type": "card",
+  "state": { "on": false, "duty": 50 },
+  "children": [
+    {
+      "type": "row",
+      "gap": 8,
+      "align": "center",
+      "children": [
+        { "type": "icon", "name": "cpu", "color": "accent", "label": "MCU" },
+        { "type": "title", "text": "GPIO 输出控制" },
+        { "type": "badge", "text": { "state": "on", "true": "HIGH", "false": "LOW" } }
+      ]
+    },
+    { "type": "switch", "label": "点亮输出", "bind": "on" },
+    { "type": "slider", "label": "PWM 占空比", "bind": "duty", "min": 0, "max": 100, "step": 5, "unit": "%" },
+    { "type": "progress", "label": "输出占空比", "bind": "duty", "max": 100 },
+    { "type": "button", "icon": "power", "text": "翻转电平", "onClick": { "op": "toggle", "state": "on" } }
+  ]
+}
+```
+
+### 5.2 HTML 沙箱组件调用
+
+```ream-ui
+{ "component": "gpio-led", "props": { "pin": 13, "initialOn": false } }
+```
+
+## 6. 当前未支持（不要编造）
+
+- 声明式 UI 在编辑模式目前仍显示 JSON 代码块，不渲染交互
+- 声明式组件的 state 仅存于实例内存，不持久化到文件
+- 尚无 Tabs / Accordion / Tree / Table / Quiz / Chart 声明式节点
+- 尚无 Mermaid / WaveDrom / ECharts 围栏渲染（规划中）
+
+## 7. 生成后检查
+
+1. 所有 `ream-ui` 围栏必须是合法 JSON，节点名、字段名、图标名都在本文件中。
+2. 每个交互控件必须真正改变 state 或执行动作；不要放无功能按钮。
+3. 声明式 UI 只在预览模式渲染；同一组件不同实例状态隔离；刷新/切模式会重置。
+4. 复杂仿真才用 HTML 沙箱，且必须随 `.md` 提供完整 `components/<id>/` 文件；不能联网。
+5. 完整机器可读文件（如 AI 能读多个文件）：`docs/generated/ream-capabilities.json`、`ream-ui.schema.json`、`ream-icons.json`。

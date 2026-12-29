@@ -1,0 +1,1273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ream:declarative-ui-schema:1",
+  "title": "Ream 声明式 UI 文档",
+  "description": "写在 ```ream-ui 围栏块里的受限 JSON UI 描述；同一围栏不能同时出现 component 和 type。旧 mdtool-ui 围栏仍兼容。",
+  "allOf": [
+    {
+      "$ref": "#/$defs/node"
+    }
+  ],
+  "properties": {
+    "state": {
+      "type": "object",
+      "description": "组件的初始状态（键值对）；只允许 JSON 值，禁止 __proto__ / constructor / prototype 等危险键",
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "node": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/node_card"
+        },
+        {
+          "$ref": "#/$defs/node_row"
+        },
+        {
+          "$ref": "#/$defs/node_column"
+        },
+        {
+          "$ref": "#/$defs/node_grid"
+        },
+        {
+          "$ref": "#/$defs/node_divider"
+        },
+        {
+          "$ref": "#/$defs/node_title"
+        },
+        {
+          "$ref": "#/$defs/node_text"
+        },
+        {
+          "$ref": "#/$defs/node_label"
+        },
+        {
+          "$ref": "#/$defs/node_caption"
+        },
+        {
+          "$ref": "#/$defs/node_badge"
+        },
+        {
+          "$ref": "#/$defs/node_icon"
+        },
+        {
+          "$ref": "#/$defs/node_button"
+        },
+        {
+          "$ref": "#/$defs/node_switch"
+        },
+        {
+          "$ref": "#/$defs/node_checkbox"
+        },
+        {
+          "$ref": "#/$defs/node_slider"
+        },
+        {
+          "$ref": "#/$defs/node_input"
+        },
+        {
+          "$ref": "#/$defs/node_select"
+        },
+        {
+          "$ref": "#/$defs/node_segmented"
+        },
+        {
+          "$ref": "#/$defs/node_progress"
+        },
+        {
+          "$ref": "#/$defs/node_alert"
+        },
+        {
+          "$ref": "#/$defs/node_statistic"
+        }
+      ]
+    },
+    "boundText": {
+      "description": "静态文本，或状态绑定文本对象 { state, map?, true?, false?, prefix?, suffix? }",
+      "oneOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "state"
+          ],
+          "properties": {
+            "state": {
+              "type": "string"
+            },
+            "map": {
+              "type": "object"
+            },
+            "true": {},
+            "false": {},
+            "prefix": {
+              "type": "string"
+            },
+            "suffix": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "op": {
+          "type": "string",
+          "enum": [
+            "set",
+            "toggle",
+            "add",
+            "reset"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "description": "要操作的状态键名（reset 可省略）"
+        },
+        "value": {
+          "description": "set 的新值，或 add 的增量（默认 1）"
+        },
+        "min": {
+          "type": "number",
+          "description": "add 的下限"
+        },
+        "max": {
+          "type": "number",
+          "description": "add 的上限"
+        }
+      },
+      "additionalProperties": true
+    },
+    "visibleWhen": {
+      "type": "object",
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "type": "string"
+        },
+        "equals": {},
+        "notEquals": {},
+        "in": {
+          "type": "array"
+        },
+        "truthy": {
+          "type": "boolean"
+        },
+        "falsy": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/boundText"
+              },
+              "value": {},
+              "disabled": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": true
+          }
+        ]
+      }
+    },
+    "iconName": {
+      "type": "string",
+      "enum": [
+        "plus",
+        "minus",
+        "x",
+        "check",
+        "copy",
+        "clipboard",
+        "trash-2",
+        "pencil",
+        "save",
+        "download",
+        "upload",
+        "file",
+        "folder",
+        "folder-open",
+        "file-text",
+        "file-code",
+        "file-json",
+        "file-image",
+        "file-archive",
+        "files",
+        "chevron-right",
+        "chevron-down",
+        "chevron-left",
+        "chevron-up",
+        "arrow-left",
+        "arrow-right",
+        "arrow-up",
+        "arrow-down",
+        "menu",
+        "more-horizontal",
+        "table",
+        "chart-bar",
+        "chart-line",
+        "chart-pie",
+        "database",
+        "list",
+        "list-checks",
+        "grid-2x2",
+        "info",
+        "circle-check",
+        "circle-alert",
+        "triangle-alert",
+        "circle-x",
+        "loader-circle",
+        "lock",
+        "unlock",
+        "play",
+        "pause",
+        "square",
+        "rotate-ccw",
+        "refresh-cw",
+        "timer",
+        "clock",
+        "search",
+        "filter",
+        "settings",
+        "sliders-horizontal",
+        "maximize",
+        "minimize",
+        "link",
+        "external-link",
+        "book-open",
+        "graduation-cap",
+        "lightbulb",
+        "code",
+        "terminal",
+        "cpu",
+        "circuit-board",
+        "bug",
+        "git-branch",
+        "binary",
+        "wifi",
+        "radio",
+        "network",
+        "usb",
+        "plug",
+        "zap",
+        "thermometer",
+        "power",
+        "toggle-left",
+        "toggle-right",
+        "sun",
+        "moon",
+        "monitor",
+        "eye",
+        "eye-off",
+        "panel-left",
+        "panel-right"
+      ]
+    },
+    "iconColor": {
+      "type": "string",
+      "enum": [
+        "default",
+        "muted",
+        "primary",
+        "accent",
+        "success",
+        "warning",
+        "danger"
+      ]
+    },
+    "node_card": {
+      "title": "card",
+      "description": "带细边框和轻微阴影的卡片容器，是整个声明式组件的常用根节点",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "card"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "title": {
+          "$ref": "#/$defs/boundText",
+          "description": "卡片标题（支持状态绑定文本）"
+        },
+        "description": {
+          "$ref": "#/$defs/boundText",
+          "description": "卡片副标题 / 说明"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          },
+          "description": "子节点数组"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_row": {
+      "title": "row",
+      "description": "横向弹性布局容器",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "row"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "gap": {
+          "description": "间距，如 8 或 \"12px\""
+        },
+        "align": {
+          "type": "string",
+          "description": "交叉轴对齐：start/center/end/stretch/baseline"
+        },
+        "justify": {
+          "type": "string",
+          "description": "主轴对齐：start/center/end/between/around/evenly"
+        },
+        "wrap": {
+          "type": "boolean",
+          "description": "是否允许换行"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          },
+          "description": "子节点数组"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_column": {
+      "title": "column",
+      "description": "纵向弹性布局容器",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "column"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "gap": {
+          "description": "间距，如 10 或 \"12px\""
+        },
+        "align": {
+          "type": "string",
+          "description": "交叉轴对齐：start/center/end/stretch/baseline"
+        },
+        "justify": {
+          "type": "string",
+          "description": "主轴对齐：start/center/end/between/around/evenly"
+        },
+        "wrap": {
+          "type": "boolean",
+          "description": "是否允许换行"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          },
+          "description": "子节点数组"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_grid": {
+      "title": "grid",
+      "description": "等宽网格布局容器",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "grid"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "columns": {
+          "type": "number",
+          "description": "列数，1–6，默认 2"
+        },
+        "gap": {
+          "description": "间距，如 10 或 \"12px\""
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          },
+          "description": "子节点数组"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_divider": {
+      "title": "divider",
+      "description": "分割线（横向或纵向）",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "divider"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "orientation": {
+          "type": "string",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
+          "description": "horizontal（默认）或 vertical"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_title": {
+      "title": "title",
+      "description": "小标题文本",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "title"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "text": {
+          "$ref": "#/$defs/boundText",
+          "description": "标题文字（也兼容 title/label 字段）"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_text": {
+      "title": "text",
+      "description": "正文文本",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "text": {
+          "$ref": "#/$defs/boundText",
+          "description": "正文文字（支持状态绑定文本）"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_label": {
+      "title": "label",
+      "description": "字段标签 / 小号粗文本",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "label"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "text": {
+          "$ref": "#/$defs/boundText",
+          "description": "标签文字"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_caption": {
+      "title": "caption",
+      "description": "辅助说明小字",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "caption"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "text": {
+          "$ref": "#/$defs/boundText",
+          "description": "说明文字"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_badge": {
+      "title": "badge",
+      "description": "胶囊状态标签",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "badge"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "text": {
+          "$ref": "#/$defs/boundText",
+          "description": "标签文字（支持状态绑定文本）"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "default",
+            "secondary",
+            "outline",
+            "success",
+            "warning",
+            "danger",
+            "accent"
+          ],
+          "description": "default/secondary/outline/success/warning/danger/accent"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_icon": {
+      "title": "icon",
+      "description": "Lucide 线性图标；只允许 docs/generated/ream-icons.json 中列出的静态图标名",
+      "type": "object",
+      "required": [
+        "type",
+        "name"
+      ],
+      "properties": {
+        "type": {
+          "const": "icon"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "name": {
+          "$ref": "#/$defs/iconName",
+          "description": "图标名（kebab-case，例如 \"cpu\"、\"circuit-board\"）"
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "xs",
+            "sm",
+            "md",
+            "lg"
+          ],
+          "description": "xs/sm/md/lg，默认 md"
+        },
+        "color": {
+          "$ref": "#/$defs/iconColor",
+          "description": "语义色"
+        },
+        "strokeWidth": {
+          "type": "number",
+          "description": "线宽 1–3，默认 1.75"
+        },
+        "label": {
+          "$ref": "#/$defs/boundText",
+          "description": "无障碍名称；不写则视为装饰图标（aria-hidden）"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_button": {
+      "title": "button",
+      "description": "可点击按钮，通过 onClick/action 执行白名单动作",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "button"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "text": {
+          "$ref": "#/$defs/boundText",
+          "description": "按钮文字（支持状态绑定文本）"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "default",
+            "secondary",
+            "outline",
+            "ghost",
+            "destructive"
+          ],
+          "description": "default/secondary/outline/ghost/destructive"
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "sm",
+            "md",
+            "lg"
+          ],
+          "description": "sm/md/lg，默认 md"
+        },
+        "icon": {
+          "$ref": "#/$defs/iconName",
+          "description": "可选：图标名（如 \"power\"）"
+        },
+        "iconPosition": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ],
+          "description": "图标位置 left（默认）或 right"
+        },
+        "fullWidth": {
+          "type": "boolean",
+          "description": "是否占满整行"
+        },
+        "disabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "是否禁用；也支持 { \"state\": \"键名\" }"
+        },
+        "onClick": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              }
+            }
+          ],
+          "description": "点击执行的动作为动作对象或动作数组（也兼容 action）"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_switch": {
+      "title": "switch",
+      "description": "开关，绑定布尔状态",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "switch"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "label": {
+          "$ref": "#/$defs/boundText",
+          "description": "左侧标签"
+        },
+        "bind": {
+          "type": "string",
+          "description": "绑定的 state 键名（布尔）"
+        },
+        "checked": {
+          "type": "boolean",
+          "description": "未绑定时的初始值"
+        },
+        "disabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "是否禁用"
+        },
+        "onChange": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              }
+            }
+          ],
+          "description": "切换后的额外动作"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_checkbox": {
+      "title": "checkbox",
+      "description": "复选框，绑定布尔状态",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "checkbox"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "label": {
+          "$ref": "#/$defs/boundText",
+          "description": "标签文字"
+        },
+        "bind": {
+          "type": "string",
+          "description": "绑定的 state 键名（布尔）"
+        },
+        "checked": {
+          "type": "boolean",
+          "description": "未绑定时的初始值"
+        },
+        "disabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "是否禁用"
+        },
+        "onChange": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              }
+            }
+          ],
+          "description": "切换后的额外动作"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_slider": {
+      "title": "slider",
+      "description": "滑块，绑定数字状态",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "slider"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "label": {
+          "$ref": "#/$defs/boundText",
+          "description": "标签文字"
+        },
+        "bind": {
+          "type": "string",
+          "description": "绑定的 state 键名（数字）"
+        },
+        "value": {
+          "type": "number",
+          "description": "未绑定时的初始值"
+        },
+        "min": {
+          "type": "number",
+          "description": "最小值，默认 0"
+        },
+        "max": {
+          "type": "number",
+          "description": "最大值，默认 100"
+        },
+        "step": {
+          "type": "number",
+          "description": "步长，默认 1"
+        },
+        "unit": {
+          "type": "string",
+          "description": "数值后缀，如 \"%\" 或 \" °C\""
+        },
+        "showValue": {
+          "type": "boolean",
+          "description": "是否显示当前值，默认 true"
+        },
+        "disabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "是否禁用"
+        },
+        "onChange": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              }
+            }
+          ],
+          "description": "改变后的额外动作"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_input": {
+      "title": "input",
+      "description": "单行输入框，绑定字符串或数字状态",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "input"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "label": {
+          "$ref": "#/$defs/boundText",
+          "description": "标签文字"
+        },
+        "bind": {
+          "type": "string",
+          "description": "绑定的 state 键名"
+        },
+        "value": {
+          "description": "未绑定时的初始值"
+        },
+        "inputType": {
+          "type": "string",
+          "enum": [
+            "text",
+            "number",
+            "password"
+          ],
+          "description": "text（默认）/number/password"
+        },
+        "placeholder": {
+          "type": "string",
+          "description": "占位提示"
+        },
+        "min": {
+          "type": "number",
+          "description": "number 类型的最小值"
+        },
+        "max": {
+          "type": "number",
+          "description": "number 类型的最大值"
+        },
+        "step": {
+          "type": "number",
+          "description": "number 类型的步长"
+        },
+        "maxLength": {
+          "type": "number",
+          "description": "最大输入长度"
+        },
+        "unit": {
+          "type": "string",
+          "description": "输入框右侧单位"
+        },
+        "disabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "是否禁用"
+        },
+        "onChange": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              }
+            }
+          ],
+          "description": "输入后的额外动作"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_select": {
+      "title": "select",
+      "description": "下拉选择框，绑定选中项的值",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "select"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "label": {
+          "$ref": "#/$defs/boundText",
+          "description": "标签文字"
+        },
+        "bind": {
+          "type": "string",
+          "description": "绑定的 state 键名"
+        },
+        "value": {
+          "description": "未绑定时的初始值"
+        },
+        "options": {
+          "$ref": "#/$defs/options",
+          "description": "选项数组：字符串/数字/布尔，或 { label, value, disabled }"
+        },
+        "disabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "是否禁用"
+        },
+        "onChange": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              }
+            }
+          ],
+          "description": "选择后的额外动作"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_segmented": {
+      "title": "segmented",
+      "description": "分段选择器，绑定选中项的值",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "segmented"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "label": {
+          "$ref": "#/$defs/boundText",
+          "description": "标签文字"
+        },
+        "bind": {
+          "type": "string",
+          "description": "绑定的 state 键名"
+        },
+        "value": {
+          "description": "未绑定时的初始值"
+        },
+        "options": {
+          "$ref": "#/$defs/options",
+          "description": "选项数组：字符串/数字/布尔，或 { label, value, disabled }"
+        },
+        "disabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "是否禁用"
+        },
+        "onChange": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              }
+            }
+          ],
+          "description": "切换后的额外动作"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_progress": {
+      "title": "progress",
+      "description": "进度条，可绑定数字状态",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "progress"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "label": {
+          "$ref": "#/$defs/boundText",
+          "description": "标签文字"
+        },
+        "bind": {
+          "type": "string",
+          "description": "绑定的 state 键名（数字）"
+        },
+        "value": {
+          "type": "number",
+          "description": "当前值，默认 0"
+        },
+        "max": {
+          "type": "number",
+          "description": "最大值，默认 100"
+        },
+        "showValue": {
+          "type": "boolean",
+          "description": "是否显示百分比，默认 true"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_alert": {
+      "title": "alert",
+      "description": "提示框，支持 info/success/warning/danger 四种语义",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "alert"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "info",
+            "success",
+            "warning",
+            "danger"
+          ],
+          "description": "info（默认）/success/warning/danger"
+        },
+        "title": {
+          "$ref": "#/$defs/boundText",
+          "description": "标题"
+        },
+        "text": {
+          "$ref": "#/$defs/boundText",
+          "description": "正文（支持状态绑定文本）"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          },
+          "description": "子节点数组"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_statistic": {
+      "title": "statistic",
+      "description": "统计数值展示卡片",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "statistic"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "label": {
+          "$ref": "#/$defs/boundText",
+          "description": "指标名称"
+        },
+        "value": {
+          "description": "数值或绑定对象"
+        },
+        "bind": {
+          "type": "string",
+          "description": "绑定的 state 键名（优先于 value）"
+        },
+        "prefix": {
+          "type": "string",
+          "description": "数值前缀"
+        },
+        "suffix": {
+          "type": "string",
+          "description": "数值后缀，如 \" V\"、\" %\""
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

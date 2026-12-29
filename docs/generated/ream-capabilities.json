@@ -1,0 +1,801 @@
+{
+  "schemaVersion": 1,
+  "tool": "Ream",
+  "baseline": "v0.9.0",
+  "generatedFrom": "src/lib/uiSchemaData.ts",
+  "regenerate": "npm run ai:resources",
+  "aiBundle": "docs/generated/ream-ai-context.md",
+  "markdownModes": [
+    {
+      "id": "preview",
+      "name": "预览",
+      "description": "渲染 Markdown、公式、代码高亮、表格、本地图片与交互组件"
+    },
+    {
+      "id": "edit",
+      "name": "编辑",
+      "description": "Milkdown 实时渲染单页反向编辑，已支持行内源码纯文本与 HTML 块"
+    },
+    {
+      "id": "source",
+      "name": "源码",
+      "description": "纯文本 Markdown 源码编辑"
+    }
+  ],
+  "interactionModes": [
+    {
+      "id": "declarative",
+      "name": "声明式 UI",
+      "fence": "ream-ui",
+      "description": "同一围栏块里写 { \"type\": \"card\", ... } 的受限 JSON；由宿主 React 用 --ui-* 设计 token 渲染"
+    },
+    {
+      "id": "local-html",
+      "name": "本地 HTML 沙箱组件",
+      "fence": "ream-ui",
+      "description": "同一围栏块里写 { \"component\": \"目录名\", \"props\": {...} }；读取文档同目录 components/<id>/manifest.json + index.html，在 sandbox=\"allow-scripts\" 的隔离 iframe 中运行"
+    }
+  ],
+  "declarativeUi": {
+    "fence": "ream-ui",
+    "legacyFence": "mdtool-ui",
+    "rootRule": "JSON 根对象含 type 即声明式 UI；不能同时写 component",
+    "nodeTypes": [
+      "card",
+      "row",
+      "column",
+      "grid",
+      "divider",
+      "title",
+      "text",
+      "label",
+      "caption",
+      "badge",
+      "icon",
+      "button",
+      "switch",
+      "checkbox",
+      "slider",
+      "input",
+      "select",
+      "segmented",
+      "progress",
+      "alert",
+      "statistic"
+    ],
+    "nodeCount": 21,
+    "nodes": [
+      {
+        "type": "card",
+        "category": "布局",
+        "description": "带细边框和轻微阴影的卡片容器，是整个声明式组件的常用根节点",
+        "fields": [
+          {
+            "name": "title",
+            "kind": "text",
+            "description": "卡片标题（支持状态绑定文本）"
+          },
+          {
+            "name": "description",
+            "kind": "text",
+            "description": "卡片副标题 / 说明"
+          },
+          {
+            "name": "children",
+            "kind": "nodes",
+            "description": "卡片内容子节点数组"
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "category": "布局",
+        "description": "横向弹性布局容器",
+        "fields": [
+          {
+            "name": "children",
+            "kind": "nodes",
+            "description": "子节点数组"
+          },
+          {
+            "name": "gap",
+            "kind": "any",
+            "description": "间距，如 8 或 \"12px\""
+          },
+          {
+            "name": "align",
+            "kind": "string",
+            "description": "交叉轴对齐：start/center/end/stretch/baseline"
+          },
+          {
+            "name": "justify",
+            "kind": "string",
+            "description": "主轴对齐：start/center/end/between/around/evenly"
+          },
+          {
+            "name": "wrap",
+            "kind": "boolean",
+            "description": "是否允许换行"
+          }
+        ]
+      },
+      {
+        "type": "column",
+        "category": "布局",
+        "description": "纵向弹性布局容器",
+        "fields": [
+          {
+            "name": "children",
+            "kind": "nodes",
+            "description": "子节点数组"
+          },
+          {
+            "name": "gap",
+            "kind": "any",
+            "description": "间距，如 10 或 \"12px\""
+          },
+          {
+            "name": "align",
+            "kind": "string",
+            "description": "交叉轴对齐：start/center/end/stretch/baseline"
+          },
+          {
+            "name": "justify",
+            "kind": "string",
+            "description": "主轴对齐：start/center/end/between/around/evenly"
+          },
+          {
+            "name": "wrap",
+            "kind": "boolean",
+            "description": "是否允许换行"
+          }
+        ]
+      },
+      {
+        "type": "grid",
+        "category": "布局",
+        "description": "等宽网格布局容器",
+        "fields": [
+          {
+            "name": "children",
+            "kind": "nodes",
+            "description": "子节点数组"
+          },
+          {
+            "name": "columns",
+            "kind": "number",
+            "description": "列数，1–6，默认 2"
+          },
+          {
+            "name": "gap",
+            "kind": "any",
+            "description": "间距，如 10 或 \"12px\""
+          }
+        ]
+      },
+      {
+        "type": "divider",
+        "category": "布局",
+        "description": "分割线（横向或纵向）",
+        "fields": [
+          {
+            "name": "orientation",
+            "kind": "string",
+            "description": "horizontal（默认）或 vertical",
+            "values": [
+              "horizontal",
+              "vertical"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "title",
+        "category": "文本",
+        "description": "小标题文本",
+        "fields": [
+          {
+            "name": "text",
+            "kind": "text",
+            "description": "标题文字（也兼容 title/label 字段）"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "category": "文本",
+        "description": "正文文本",
+        "fields": [
+          {
+            "name": "text",
+            "kind": "text",
+            "description": "正文文字（支持状态绑定文本）"
+          }
+        ]
+      },
+      {
+        "type": "label",
+        "category": "文本",
+        "description": "字段标签 / 小号粗文本",
+        "fields": [
+          {
+            "name": "text",
+            "kind": "text",
+            "description": "标签文字"
+          }
+        ]
+      },
+      {
+        "type": "caption",
+        "category": "文本",
+        "description": "辅助说明小字",
+        "fields": [
+          {
+            "name": "text",
+            "kind": "text",
+            "description": "说明文字"
+          }
+        ]
+      },
+      {
+        "type": "badge",
+        "category": "状态",
+        "description": "胶囊状态标签",
+        "fields": [
+          {
+            "name": "text",
+            "kind": "text",
+            "description": "标签文字（支持状态绑定文本）"
+          },
+          {
+            "name": "variant",
+            "kind": "string",
+            "description": "default/secondary/outline/success/warning/danger/accent",
+            "values": [
+              "default",
+              "secondary",
+              "outline",
+              "success",
+              "warning",
+              "danger",
+              "accent"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "icon",
+        "category": "基础动作",
+        "description": "Lucide 线性图标；只允许 docs/generated/ream-icons.json 中列出的静态图标名",
+        "fields": [
+          {
+            "name": "name",
+            "kind": "iconName",
+            "description": "图标名（kebab-case，例如 \"cpu\"、\"circuit-board\"）",
+            "required": true
+          },
+          {
+            "name": "size",
+            "kind": "size",
+            "description": "xs/sm/md/lg，默认 md",
+            "values": [
+              "xs",
+              "sm",
+              "md",
+              "lg"
+            ]
+          },
+          {
+            "name": "color",
+            "kind": "iconColor",
+            "description": "语义色",
+            "values": [
+              "default",
+              "muted",
+              "primary",
+              "accent",
+              "success",
+              "warning",
+              "danger"
+            ]
+          },
+          {
+            "name": "strokeWidth",
+            "kind": "number",
+            "description": "线宽 1–3，默认 1.75"
+          },
+          {
+            "name": "label",
+            "kind": "text",
+            "description": "无障碍名称；不写则视为装饰图标（aria-hidden）"
+          }
+        ]
+      },
+      {
+        "type": "button",
+        "category": "基础动作",
+        "description": "可点击按钮，通过 onClick/action 执行白名单动作",
+        "fields": [
+          {
+            "name": "text",
+            "kind": "text",
+            "description": "按钮文字（支持状态绑定文本）"
+          },
+          {
+            "name": "variant",
+            "kind": "string",
+            "description": "default/secondary/outline/ghost/destructive",
+            "values": [
+              "default",
+              "secondary",
+              "outline",
+              "ghost",
+              "destructive"
+            ]
+          },
+          {
+            "name": "size",
+            "kind": "size",
+            "description": "sm/md/lg，默认 md",
+            "values": [
+              "sm",
+              "md",
+              "lg"
+            ]
+          },
+          {
+            "name": "icon",
+            "kind": "iconName",
+            "description": "可选：图标名（如 \"power\"）"
+          },
+          {
+            "name": "iconPosition",
+            "kind": "string",
+            "description": "图标位置 left（默认）或 right",
+            "values": [
+              "left",
+              "right"
+            ]
+          },
+          {
+            "name": "fullWidth",
+            "kind": "boolean",
+            "description": "是否占满整行"
+          },
+          {
+            "name": "disabled",
+            "kind": "boolean",
+            "description": "是否禁用；也支持 { \"state\": \"键名\" }"
+          },
+          {
+            "name": "onClick",
+            "kind": "actions",
+            "description": "点击执行的动作为动作对象或动作数组（也兼容 action）"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "category": "基础动作",
+        "description": "开关，绑定布尔状态",
+        "fields": [
+          {
+            "name": "label",
+            "kind": "text",
+            "description": "左侧标签"
+          },
+          {
+            "name": "bind",
+            "kind": "string",
+            "description": "绑定的 state 键名（布尔）"
+          },
+          {
+            "name": "checked",
+            "kind": "boolean",
+            "description": "未绑定时的初始值"
+          },
+          {
+            "name": "disabled",
+            "kind": "boolean",
+            "description": "是否禁用"
+          },
+          {
+            "name": "onChange",
+            "kind": "actions",
+            "description": "切换后的额外动作"
+          }
+        ]
+      },
+      {
+        "type": "checkbox",
+        "category": "基础动作",
+        "description": "复选框，绑定布尔状态",
+        "fields": [
+          {
+            "name": "label",
+            "kind": "text",
+            "description": "标签文字"
+          },
+          {
+            "name": "bind",
+            "kind": "string",
+            "description": "绑定的 state 键名（布尔）"
+          },
+          {
+            "name": "checked",
+            "kind": "boolean",
+            "description": "未绑定时的初始值"
+          },
+          {
+            "name": "disabled",
+            "kind": "boolean",
+            "description": "是否禁用"
+          },
+          {
+            "name": "onChange",
+            "kind": "actions",
+            "description": "切换后的额外动作"
+          }
+        ]
+      },
+      {
+        "type": "slider",
+        "category": "输入",
+        "description": "滑块，绑定数字状态",
+        "fields": [
+          {
+            "name": "label",
+            "kind": "text",
+            "description": "标签文字"
+          },
+          {
+            "name": "bind",
+            "kind": "string",
+            "description": "绑定的 state 键名（数字）"
+          },
+          {
+            "name": "value",
+            "kind": "number",
+            "description": "未绑定时的初始值"
+          },
+          {
+            "name": "min",
+            "kind": "number",
+            "description": "最小值，默认 0"
+          },
+          {
+            "name": "max",
+            "kind": "number",
+            "description": "最大值，默认 100"
+          },
+          {
+            "name": "step",
+            "kind": "number",
+            "description": "步长，默认 1"
+          },
+          {
+            "name": "unit",
+            "kind": "string",
+            "description": "数值后缀，如 \"%\" 或 \" °C\""
+          },
+          {
+            "name": "showValue",
+            "kind": "boolean",
+            "description": "是否显示当前值，默认 true"
+          },
+          {
+            "name": "disabled",
+            "kind": "boolean",
+            "description": "是否禁用"
+          },
+          {
+            "name": "onChange",
+            "kind": "actions",
+            "description": "改变后的额外动作"
+          }
+        ]
+      },
+      {
+        "type": "input",
+        "category": "输入",
+        "description": "单行输入框，绑定字符串或数字状态",
+        "fields": [
+          {
+            "name": "label",
+            "kind": "text",
+            "description": "标签文字"
+          },
+          {
+            "name": "bind",
+            "kind": "string",
+            "description": "绑定的 state 键名"
+          },
+          {
+            "name": "value",
+            "kind": "any",
+            "description": "未绑定时的初始值"
+          },
+          {
+            "name": "inputType",
+            "kind": "string",
+            "description": "text（默认）/number/password",
+            "values": [
+              "text",
+              "number",
+              "password"
+            ]
+          },
+          {
+            "name": "placeholder",
+            "kind": "string",
+            "description": "占位提示"
+          },
+          {
+            "name": "min",
+            "kind": "number",
+            "description": "number 类型的最小值"
+          },
+          {
+            "name": "max",
+            "kind": "number",
+            "description": "number 类型的最大值"
+          },
+          {
+            "name": "step",
+            "kind": "number",
+            "description": "number 类型的步长"
+          },
+          {
+            "name": "maxLength",
+            "kind": "number",
+            "description": "最大输入长度"
+          },
+          {
+            "name": "unit",
+            "kind": "string",
+            "description": "输入框右侧单位"
+          },
+          {
+            "name": "disabled",
+            "kind": "boolean",
+            "description": "是否禁用"
+          },
+          {
+            "name": "onChange",
+            "kind": "actions",
+            "description": "输入后的额外动作"
+          }
+        ]
+      },
+      {
+        "type": "select",
+        "category": "输入",
+        "description": "下拉选择框，绑定选中项的值",
+        "fields": [
+          {
+            "name": "label",
+            "kind": "text",
+            "description": "标签文字"
+          },
+          {
+            "name": "bind",
+            "kind": "string",
+            "description": "绑定的 state 键名"
+          },
+          {
+            "name": "value",
+            "kind": "any",
+            "description": "未绑定时的初始值"
+          },
+          {
+            "name": "options",
+            "kind": "options",
+            "description": "选项数组：字符串/数字/布尔，或 { label, value, disabled }"
+          },
+          {
+            "name": "disabled",
+            "kind": "boolean",
+            "description": "是否禁用"
+          },
+          {
+            "name": "onChange",
+            "kind": "actions",
+            "description": "选择后的额外动作"
+          }
+        ]
+      },
+      {
+        "type": "segmented",
+        "category": "输入",
+        "description": "分段选择器，绑定选中项的值",
+        "fields": [
+          {
+            "name": "label",
+            "kind": "text",
+            "description": "标签文字"
+          },
+          {
+            "name": "bind",
+            "kind": "string",
+            "description": "绑定的 state 键名"
+          },
+          {
+            "name": "value",
+            "kind": "any",
+            "description": "未绑定时的初始值"
+          },
+          {
+            "name": "options",
+            "kind": "options",
+            "description": "选项数组：字符串/数字/布尔，或 { label, value, disabled }"
+          },
+          {
+            "name": "disabled",
+            "kind": "boolean",
+            "description": "是否禁用"
+          },
+          {
+            "name": "onChange",
+            "kind": "actions",
+            "description": "切换后的额外动作"
+          }
+        ]
+      },
+      {
+        "type": "progress",
+        "category": "状态",
+        "description": "进度条，可绑定数字状态",
+        "fields": [
+          {
+            "name": "label",
+            "kind": "text",
+            "description": "标签文字"
+          },
+          {
+            "name": "bind",
+            "kind": "string",
+            "description": "绑定的 state 键名（数字）"
+          },
+          {
+            "name": "value",
+            "kind": "number",
+            "description": "当前值，默认 0"
+          },
+          {
+            "name": "max",
+            "kind": "number",
+            "description": "最大值，默认 100"
+          },
+          {
+            "name": "showValue",
+            "kind": "boolean",
+            "description": "是否显示百分比，默认 true"
+          }
+        ]
+      },
+      {
+        "type": "alert",
+        "category": "状态",
+        "description": "提示框，支持 info/success/warning/danger 四种语义",
+        "fields": [
+          {
+            "name": "variant",
+            "kind": "string",
+            "description": "info（默认）/success/warning/danger",
+            "values": [
+              "info",
+              "success",
+              "warning",
+              "danger"
+            ]
+          },
+          {
+            "name": "title",
+            "kind": "text",
+            "description": "标题"
+          },
+          {
+            "name": "text",
+            "kind": "text",
+            "description": "正文（支持状态绑定文本）"
+          },
+          {
+            "name": "children",
+            "kind": "nodes",
+            "description": "可选子节点"
+          }
+        ]
+      },
+      {
+        "type": "statistic",
+        "category": "数据摘要",
+        "description": "统计数值展示卡片",
+        "fields": [
+          {
+            "name": "label",
+            "kind": "text",
+            "description": "指标名称"
+          },
+          {
+            "name": "value",
+            "kind": "any",
+            "description": "数值或绑定对象"
+          },
+          {
+            "name": "bind",
+            "kind": "string",
+            "description": "绑定的 state 键名（优先于 value）"
+          },
+          {
+            "name": "prefix",
+            "kind": "string",
+            "description": "数值前缀"
+          },
+          {
+            "name": "suffix",
+            "kind": "string",
+            "description": "数值后缀，如 \" V\"、\" %\""
+          }
+        ]
+      }
+    ],
+    "limits": {
+      "maxNodes": 800,
+      "maxDepth": 30,
+      "maxLocalComponentIdLength": 80,
+      "maxManifestBytes": 131072,
+      "maxHtmlBytes": 4194304
+    },
+    "stateAndActions": {
+      "state": "根对象可带 state 对象；同一组件实例内状态隔离，主题切换不重置状态，切模式/重新打开重置",
+      "bind": "控件用 bind 绑定 state 键名；不写 bind 时只使用实例内部 local 状态",
+      "actions": [
+        "set",
+        "toggle",
+        "add",
+        "reset"
+      ],
+      "actionNotes": "set 写值；toggle 翻转布尔；add 数字加减可带 min/max；reset 恢复初始 state（带 state 时只重置该键）",
+      "noExpressions": "不支持任何 JS 表达式、eval、Function、formatter 函数或网络请求",
+      "visibleWhen": "支持 { state, equals?, notEquals?, in?, truthy?, falsy? } 条件显隐",
+      "boundText": "文本字段支持 { state, map?, true?, false?, prefix?, suffix? } 状态绑定"
+    },
+    "jsonSchema": "docs/generated/ream-ui.schema.json",
+    "icons": {
+      "manifest": "docs/generated/ream-icons.json",
+      "count": 88,
+      "usage": "{ \"type\": \"icon\", \"name\": \"cpu\", \"size\": \"md\", \"color\": \"accent\" }；button 可加 \"icon\": \"power\""
+    }
+  },
+  "localHtmlComponents": {
+    "fence": "ream-ui",
+    "legacyFence": "mdtool-ui",
+    "rootRule": "JSON 根对象含 component 与 props 即本地 HTML 沙箱组件",
+    "lookup": "<文档所在目录>/components/<component>/manifest.json + index.html",
+    "manifestShape": "{ id, name, version, description?, height?, props? }",
+    "security": {
+      "sandbox": "sandbox=\"allow-scripts\"（绝不给 allow-same-origin）",
+      "csp": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "themeSync": "宿主注入 --ui-* token；主题变化通过 postMessage({type:\"ream:theme\", tokens}) 同步（同时发旧 mdtool:theme 兼容），不重建 iframe",
+      "resize": "仅接受组件发来的 ream:resize（兼容旧 mdtool:resize）高度消息（80–1200）",
+      "localOnly": "只读取文档同目录 components/<id>/，不做联网组件库、全局组件库或 zip 管理页"
+    },
+    "propsInjection": "iframe 内通过 window.__REAM_PROPS__（兼容 window.__MDTOOL_PROPS__）读取合并后的 props（manifest 默认值 < 文档 props）",
+    "availableExample": [
+      "samples/components/gpio-led"
+    ]
+  },
+  "unsupported": [
+    "声明式 UI 在编辑模式目前仍显示 JSON 代码块，不渲染交互",
+    "声明式组件的 state 仅存于实例内存，不持久化到文件",
+    "尚无 Tabs / Accordion / Tree / Table / Quiz / Chart 声明式节点",
+    "尚无 Mermaid / WaveDrom / ECharts 围栏渲染（规划中）"
+  ],
+  "usageRules": [
+    "知识正文用普通 Markdown（标题/列表/表格/公式/代码/图片/引用）；需要交互时再用 ream-ui 围栏。",
+    "能用声明式 UI 组合表达就用声明式 UI；节点、字段、图标名必须来自本清单与 icons 文件。",
+    "所有按钮/开关/滑块/选择器必须绑定 state 或动作，不要放无功能的装饰按钮。",
+    "复杂 SVG / Canvas / 硬件仿真才用本地 HTML 沙箱组件，并提供完整 manifest.json + index.html。",
+    "不要引用不存在的节点、图标、字段或本地组件；不确定就查本文件或直接说明不支持。"
+  ]
+}
