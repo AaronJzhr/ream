@@ -1,4 +1,4 @@
-# Ream AI 上下文包（单文件版 · v0.12.0）
+# Ream AI 上下文包（单文件版 · v0.12.1）
 
 > 这是给 AI 的「Ream 笔记生成说明书」，不是一篇要渲染的笔记。请完整读取本文件后再开始生成。
 > 本文件由 `npm run ai:resources` 从 `src/lib/uiSchemaData.ts` 自动生成；当前支持 38 种声明式节点、88 个图标。
@@ -14,7 +14,8 @@
 7. 动态电路、电平/时序/协议、状态切换：简单场景优先用声明式 svg + state/表达式绑定 + repeat + derived + timers/tick + transition + 图形 onClick/onHover/drag；需要 Canvas 动画/算法仿真时用本地 HTML 沙箱组件：提供完整 components/<id>/manifest.json + index.html，用内联 SVG/Canvas + 原生 JS 实现，并让按钮/开关/滑块直接改变图形（线路/开关/颜色/波形/数值）。
 8. 所有按钮/开关/滑块/选择器必须绑定 state、动作或 JS 事件，不要放无功能的装饰按钮；图形应标注信号、电压、单位、方向和状态。
 9. 节点、字段、svg-* 子节点名、图标名、组件名必须来自本清单与 icons 文件，不要编造不存在的节点（如 waveform / bitfield / chip）；不确定就查本文件或直接说明不支持。
-10. 普通文字、表格、代码、公式、声明式 svg、assets/*.svg 与 HTML 沙箱交互组件合理混合，避免为了交互而交互；生成后按“教学笔记可视化规范”逐项自检。
+10. 避免触发资源预算：嵌套 repeat 的实际渲染节点总数不要超过 2500（会截断并报 RENDER_NODE_BUDGET_EXCEEDED）；表达式计算保持简洁，每次事件派发动作不超过 128 个、tick 不递归；组件出错时按错误卡/诊断里的 kind、code、path、property 修复，不要把失败表达式当作会写入 state。
+11. 普通文字、表格、公式、声明式 svg、assets/*.svg 与 HTML 沙箱交互组件合理混合，避免为了交互而交互；生成后按“教学笔记可视化规范”逐项自检。
 
 ### 0.1 教学笔记可视化规范（必须遵守）
 
@@ -67,7 +68,7 @@
 - 声明式 SVG 不支持 script、滤镜、marker、SMIL/逐帧动画和参数化专业组件（chip / pinout / register / waveform / state-machine 等）；这些可用 `repeat + derived + {expr}` 组合，复杂场景用 `assets/*.svg` 静态图或本地 HTML 沙箱组件，不要编造不存在的节点名。
 - 状态绑定：控件用 `bind: "state键名"`；非控件用 `value` / `checked` 初始值。数组/对象可放在 state 中，被 `repeat.data`、`table.rows: { "state": "rows" }`、表达式下标/成员访问、`keys/values/contains/pick` 使用。
 - 复合节点：`tabs` / `accordion` / `table` / `quiz` 由宿主直接提供结构和交互；`tabs` / `accordion` / `quiz` 的内部状态会自动保存在组件 state 中（键形如 `root.0:tab`、`root.0:acc:0`、`root.0:quiz:sel`），不需要手写 bind；`reset` 动作会连同这些内部状态一起复位。
-- 动作白名单：`set` / `toggle` / `add` / `reset` / `tick`。set 写值（value 可为 { expr }）；toggle 翻转布尔；add 数字加减可带 min/max；reset 恢复初始 state（带 state 时只重置该键）；tick 手动单步执行 timers 的 onTick（value 可选定时器 0 起始下标；不写执行全部定时器，忽略 runWhen）
+- 动作白名单：`set` / `toggle` / `add` / `reset` / `tick`。set 写值（value 可为 { expr }）；toggle 翻转布尔；add 数字加减可带 min/max；reset 恢复初始 state（带 state 时只重置该键）；tick 手动单步执行 timers 的 onTick（value 可选定时器 0 起始下标；不写执行全部定时器，忽略 runWhen）；v0.12.1 起每次派发最多 128 个动作、tick 递归深度 ≤ 4；动作表达式失败/返回 undefined/非有限数字时保留原 state 并记录诊断，不会写入 undefined/NaN
 - 受限表达式（不是任意 JS）：可写在 `{ "expr": "..." }`、`visibleWhen.expr`、`derived` 值和动作 `value: { "expr": "..." }` 中。支持数字/字符串/布尔、数组字面量 `[]`、对象字面量 `{ "key": value }`（表达式里键可不加引号，如 `{ start: 'RUN' }`）、成员/下标 `obj.key`、`arr[i]`、`arr.length`、算术 `+ - * / % **`、比较、逻辑 `&& ||`、位运算 `& | ^ ~ << >>`、三元 `?:`；函数白名单：`sin cos tan asin acos atan atan2 sqrt abs pow exp log log10 floor ceil round sign min max clamp lerp hypot sum avg average len format keys values contains pick range`；常量 `pi/e`。表达式里可用 state、derived 和 repeat 局部变量（index/item）；字符串拼接用 `+`；不使用 `eval` / `new Function`，禁止任意 JS/宿主访问。
 - 派生状态 `derived`：如 `"derived": { "iMa": "u / r * 1000", "nextTable": "{ start: { IDLE: 'RUN' }, stop: { RUN: 'IDLE' } }" }`；按依赖自动求值，不能与 state 重名，禁止循环依赖；可作为表达式变量引用。
 - 循环 `repeat`：`{ "type": "repeat", "count": 20, "index": "i", "template": [ { "type": "svg-rect", "y": { "expr": "20 + i * 9" }, ... } ] }`；`count` 与 `data` 二选一（`data` 可为状态键名字符串或 `{state}/{expr}` 绑定，数组或对象按值遍历）；`template` 与 `children` 二选一（单节点或 1–50 个节点数组）；`index` 默认 `i`，`item` 默认 `item`；最多 500 项。SVG 内 repeat 的 template 只能是 `svg-*` 图形节点。
@@ -76,7 +77,9 @@
 - 图形事件：`onHover` / `onHoverOut`（指针移入/移出执行白名单动作）；`drag: { "state": "pos", "axis": "x", "min": 10, "max": 240, "step": 1, "speed": 1 }`（按住拖动按 x 或 y 像素增量修改数字 state，可限幅/取整/调灵敏度）；`svg.zoom: { "state": "zoom", "min": 0.5, "max": 4, "step": 0.5 }`（滚轮修改缩放状态，以 viewBox 中心缩放）。
 - 文本绑定：字符串/数字/布尔，或 `{ "state": "键名", "map": {...}, "true": "...", "false": "...", "prefix": "...", "suffix": "...", "digits": 2 }`，或 `{ "expr": "...", ... }`。
 - 条件显隐：`"visibleWhen": { "state": "键名", "equals": ..., "notEquals": ..., "in": [...], "truthy": true/false, "falsy": true/false }` 或 `{ "expr": "mode > i" }`
-- 限制：最多 800 个节点、嵌套 ≤ 30 层；定时器 ≤ 12 个、间隔 50–60000ms；repeat 最多 500 项、模板最多 50 个节点；表达式最多 600 字符；本地 HTML 组件名 ≤ 80 字符、manifest ≤ 131072 字节、html ≤ 4194304 字节。
+- 限制：最多 800 个静态节点、嵌套 ≤ 30 层；定时器 ≤ 12 个、间隔 50–60000ms；repeat 最多 500 项、模板最多 50 个节点；表达式最多 600 字符；本地 HTML 组件名 ≤ 80 字符、manifest ≤ 131072 字节、html ≤ 4194304 字节。
+- 运行时预算（v0.12.1）：v0.12.1 运行时预算（按实际渲染/执行计数）：每个声明式组件实际渲染节点 ≤ 2500 个（嵌套 repeat 展开后超限会截断并报 RENDER_NODE_BUDGET_EXCEEDED）；每次渲染表达式求值 ≤ 4000 次 / ≤ 300000 步；每次派发动作 ≤ 128 个、tick 递归深度 ≤ 4、动作表达式 ≤ 256 次 / ≤ 120000 步；诊断最多保留 24 条、显示 8 条。
+- 错误诊断与局部隔离（v0.12.1）：错误分四类：protocol（协议校验）、expression（表达式/派生语法与依赖）、runtime（运行时求值/动作/定时器等）、resource（预算超限）。错误卡/诊断面板包含 kind、code、message 与可选 path（如 $.children[0].text.expr、derived.bad、actions[0]、timers[0].interval）、property（如 expr、value、onMouseOver）；derived 单个派生失败只标记该键及其依赖，不影响无关派生；动作表达式失败/返回 undefined/非有限数字时保留原 state 并记录诊断；组件渲染异常由局部 ErrorBoundary 隔离；嵌套 repeat 超过实际渲染节点预算时截断后续节点并报 RENDER_NODE_BUDGET_EXCEEDED，不拖垮整篇文档。常见错误码：INVALID_JSON / ROOT_NOT_OBJECT / COMPONENT_AND_TYPE / INVALID_TYPE；EXPR_SYNTAX / EXPR_UNKNOWN_VAR / EXPR_CYCLE / EXPR_EVAL / EXPR_NONFINITE / EXPR_BUDGET；ACTION_UNDEFINED_VALUE / ACTION_NONFINITE_VALUE / ACTION_INVALID_INCREMENT / ACTION_BUDGET_EXCEEDED / ACTION_DEPTH_EXCEEDED / ACTION_TICK_OUT_OF_RANGE；TIMER_INVALID_INTERVAL / RENDER_NODE_BUDGET_EXCEEDED / RENDER_EXCEPTION。
 - 禁止：任意 JS 代码、eval、`new Function`、模板字符串执行、`formatter` 函数、网络请求、`__proto__` / `constructor` / `prototype` 等危险键。
 
 ### 2.1 节点字段表
