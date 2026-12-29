@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "tool": "Ream",
-  "baseline": "v0.10.0",
+  "baseline": "v0.10.1",
   "generatedFrom": "src/lib/uiSchemaData.ts",
   "regenerate": "npm run ai:resources",
   "aiBundle": "docs/generated/ream-ai-context.md",
@@ -885,20 +885,45 @@
     },
     "propsInjection": "iframe 内通过 window.__REAM_PROPS__（兼容 window.__MDTOOL_PROPS__）读取合并后的 props（manifest 默认值 < 文档 props）",
     "availableExample": [
-      "samples/components/gpio-led"
+      "samples/components/gpio-led",
+      "samples/components/gpio-button-pullup"
+    ]
+  },
+  "visualTeaching": {
+    "principle": "先做教学内容设计，再选实现方式：知识讲解的目标是让读者看懂原理，不要默认生成 card + text + switch + alert 的纯文字控件；交互必须服务于观察原理。",
+    "declarativeScope": "声明式 UI（25 种节点）只适合布局、文本、表格、选项/表单、控制面板、状态摘要和 Quiz；当前没有 SVG / rect / path / waveform / chart / bitfield 等绘图节点，不能用声明式卡片冒充电路图、框图、波形或结构仿真。",
+    "staticVisual": "涉及硬件结构、内部原理、模块关系、数据流向、电路图、框图、流程图时，优先绘制静态 SVG 文件保存到文档同目录 assets/，正文用 Markdown 图片语法 ![说明](./assets/xxx.svg) 引用；图中标注信号名、元件、方向、单位和状态。",
+    "dynamicVisual": "涉及电平变化、时序、通信协议、开关通断、状态切换、引脚复用、寄存器位域等动态原理时，使用本地 HTML 沙箱组件：<文档目录>/components/<id>/manifest.json + index.html，在单文件内用内联 SVG/Canvas + 原生 JS 绘制；通过 window.__REAM_PROPS__ 读取参数，让按钮/开关/滑块直接改变图形本身（线路通断、颜色、电平、波形、指针、数值），而不是只切换说明文字。",
+    "combination": "普通正文、表格、代码、公式、静态 SVG 图、动态 HTML 沙箱组件、声明式控制面板/Quiz 合理混合；静态图能用 SVG 表达就不必做动态组件，避免为了交互而交互。",
+    "antiPatterns": [
+      "用 card + text + switch + alert 讲推挽/开漏、上拉下拉、按键消抖等需要电路图或波形的原理",
+      "交互组件只改变文字、标签或卡片颜色，不改变图形本身",
+      "把本应画成结构图、电路图、框图、流程图、时序图的章节全部写成文字或表格",
+      "把声明式 UI 当作绘图引擎，或编造当前不存在的声明式 SVG/波形节点",
+      "为了“可交互”把普通表格或说明硬改成按钮列表；静态图可以说明时不必做动态组件"
+    ],
+    "checklist": [
+      "每个需要图示的知识点是否有对应的 SVG 结构图 / 电路图 / 框图 / 流程图 / 波形图？",
+      "交互组件的操作是否真的改变图形（路径、开关、颜色、波形、位置、数值），而不只是换文案？",
+      "所有图形是否标注了信号名、电压、单位、方向、引脚名和当前状态？",
+      "需要图形时是否使用了 assets/*.svg 或本地 HTML 沙箱组件，而不是用声明式卡片硬凑？",
+      "静态图、交互图、正文、表格、代码与 Quiz 是否合理混合，避免为了交互而交互？"
     ]
   },
   "unsupported": [
     "声明式 UI 在编辑模式目前仍显示 JSON 代码块，不渲染交互",
     "声明式组件状态目前仅存于实例内存，不持久化，切模式/重新打开会重置",
+    "声明式节点暂无 SVG / rect / path / waveform / chart / bitfield 等绘图节点，图形教学请用 assets/*.svg 或本地 HTML 沙箱组件",
     "尚无 Tree / Stepper / Timeline / Flashcards / Chart 等其他复合节点",
     "尚无 Mermaid / WaveDrom / ECharts 围栏渲染（规划中）"
   ],
   "usageRules": [
-    "知识正文用普通 Markdown（标题/列表/表格/公式/代码/图片/引用）；需要交互时再用 ream-ui 围栏。",
-    "能用声明式 UI 组合表达就用声明式 UI；节点、字段、图标名必须来自本清单与 icons 文件。",
-    "所有按钮/开关/滑块/选择器必须绑定 state 或动作，不要放无功能的装饰按钮。",
-    "复杂 SVG / Canvas / 硬件仿真才用本地 HTML 沙箱组件，并提供完整 manifest.json + index.html。",
-    "不要引用不存在的节点、图标、字段或本地组件；不确定就查本文件或直接说明不支持。"
+    "先设计教学表达再选实现：知识正文用普通 Markdown（标题/列表/表格/公式/代码/图片/引用），涉及结构、原理、波形、状态变化时必须配可视化，不要默认堆基础控件。",
+    "声明式 UI 只用于基础 UI、控制面板、表格、小测、布局；当前没有声明式 SVG/绘图/波形/图表/位域节点，不能用“切换文字/标签/颜色卡片”冒充教学仿真。",
+    "静态结构图、电路图、框图、流程图优先画成 SVG 文件存到文档同目录 assets/，正文用 ![说明](./assets/xxx.svg) 引用。",
+    "动态电路、电平/时序/协议、状态切换等用本地 HTML 沙箱组件：提供完整 components/<id>/manifest.json + index.html，用内联 SVG/Canvas + 原生 JS 实现，并让按钮/开关/滑块直接改变图形（线路/开关/颜色/波形/数值）。",
+    "所有按钮/开关/滑块/选择器必须绑定 state、动作或 JS 事件，不要放无功能的装饰按钮；图形应标注信号、电压、单位、方向和状态。",
+    "节点、字段、图标名、组件名必须来自本清单与 icons 文件，不要编造不存在的节点（例如声明式 svg 节点）；不确定就查本文件或直接说明不支持。",
+    "普通文字、表格、代码、公式、静态 SVG 与交互组件合理混合，避免为了交互而交互；生成后按“教学笔记可视化规范”逐项自检。"
   ]
 }

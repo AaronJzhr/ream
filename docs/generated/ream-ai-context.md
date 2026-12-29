@@ -1,15 +1,43 @@
-# Ream AI 上下文包（单文件版 · v0.10.0）
+# Ream AI 上下文包（单文件版 · v0.10.1）
 
 > 这是给 AI 的「Ream 笔记生成说明书」，不是一篇要渲染的笔记。请完整读取本文件后再开始生成。
 > 本文件由 `npm run ai:resources` 从 `src/lib/uiSchemaData.ts` 自动生成；当前支持 25 种声明式节点、88 个图标。
 
 ## 0. 硬性规则
 
-1. 知识正文用普通 Markdown（标题/列表/表格/公式/代码/图片/引用）；需要交互时再用 ream-ui 围栏。
-2. 能用声明式 UI 组合表达就用声明式 UI；节点、字段、图标名必须来自本清单与 icons 文件。
-3. 所有按钮/开关/滑块/选择器必须绑定 state 或动作，不要放无功能的装饰按钮。
-4. 复杂 SVG / Canvas / 硬件仿真才用本地 HTML 沙箱组件，并提供完整 manifest.json + index.html。
-5. 不要引用不存在的节点、图标、字段或本地组件；不确定就查本文件或直接说明不支持。
+1. 先设计教学表达再选实现：知识正文用普通 Markdown（标题/列表/表格/公式/代码/图片/引用），涉及结构、原理、波形、状态变化时必须配可视化，不要默认堆基础控件。
+2. 声明式 UI 只用于基础 UI、控制面板、表格、小测、布局；当前没有声明式 SVG/绘图/波形/图表/位域节点，不能用“切换文字/标签/颜色卡片”冒充教学仿真。
+3. 静态结构图、电路图、框图、流程图优先画成 SVG 文件存到文档同目录 assets/，正文用 ![说明](./assets/xxx.svg) 引用。
+4. 动态电路、电平/时序/协议、状态切换等用本地 HTML 沙箱组件：提供完整 components/<id>/manifest.json + index.html，用内联 SVG/Canvas + 原生 JS 实现，并让按钮/开关/滑块直接改变图形（线路/开关/颜色/波形/数值）。
+5. 所有按钮/开关/滑块/选择器必须绑定 state、动作或 JS 事件，不要放无功能的装饰按钮；图形应标注信号、电压、单位、方向和状态。
+6. 节点、字段、图标名、组件名必须来自本清单与 icons 文件，不要编造不存在的节点（例如声明式 svg 节点）；不确定就查本文件或直接说明不支持。
+7. 普通文字、表格、代码、公式、静态 SVG 与交互组件合理混合，避免为了交互而交互；生成后按“教学笔记可视化规范”逐项自检。
+
+### 0.1 教学笔记可视化规范（必须遵守）
+
+**总原则**：先做教学内容设计，再选实现方式：知识讲解的目标是让读者看懂原理，不要默认生成 card + text + switch + alert 的纯文字控件；交互必须服务于观察原理。
+
+**声明式 UI 的边界**：声明式 UI（25 种节点）只适合布局、文本、表格、选项/表单、控制面板、状态摘要和 Quiz；当前没有 SVG / rect / path / waveform / chart / bitfield 等绘图节点，不能用声明式卡片冒充电路图、框图、波形或结构仿真。
+
+**静态图（结构 / 电路 / 框图 / 流程）**：涉及硬件结构、内部原理、模块关系、数据流向、电路图、框图、流程图时，优先绘制静态 SVG 文件保存到文档同目录 assets/，正文用 Markdown 图片语法 ![说明](./assets/xxx.svg) 引用；图中标注信号名、元件、方向、单位和状态。
+
+**动态图（电平 / 时序 / 状态 / 仿真）**：涉及电平变化、时序、通信协议、开关通断、状态切换、引脚复用、寄存器位域等动态原理时，使用本地 HTML 沙箱组件：<文档目录>/components/<id>/manifest.json + index.html，在单文件内用内联 SVG/Canvas + 原生 JS 绘制；通过 window.__REAM_PROPS__ 读取参数，让按钮/开关/滑块直接改变图形本身（线路通断、颜色、电平、波形、指针、数值），而不是只切换说明文字。
+
+**混合排版**：普通正文、表格、代码、公式、静态 SVG 图、动态 HTML 沙箱组件、声明式控制面板/Quiz 合理混合；静态图能用 SVG 表达就不必做动态组件，避免为了交互而交互。
+
+**反模式（不要这样写）**：
+- 用 card + text + switch + alert 讲推挽/开漏、上拉下拉、按键消抖等需要电路图或波形的原理
+- 交互组件只改变文字、标签或卡片颜色，不改变图形本身
+- 把本应画成结构图、电路图、框图、流程图、时序图的章节全部写成文字或表格
+- 把声明式 UI 当作绘图引擎，或编造当前不存在的声明式 SVG/波形节点
+- 为了“可交互”把普通表格或说明硬改成按钮列表；静态图可以说明时不必做动态组件
+
+**生成后自检**：
+- 每个需要图示的知识点是否有对应的 SVG 结构图 / 电路图 / 框图 / 流程图 / 波形图？
+- 交互组件的操作是否真的改变图形（路径、开关、颜色、波形、位置、数值），而不只是换文案？
+- 所有图形是否标注了信号名、电压、单位、方向、引脚名和当前状态？
+- 需要图形时是否使用了 assets/*.svg 或本地 HTML 沙箱组件，而不是用声明式卡片硬凑？
+- 静态图、交互图、正文、表格、代码与 Quiz 是否合理混合，避免为了交互而交互？
 
 ## 1. 渲染模式与结构
 
@@ -25,6 +53,7 @@
 - 围栏：使用 `ream-ui` 围栏包裹合法 JSON（双引号、无注释、无尾随逗号）。
 - 根节点通常用 `card`；顶层可带 `state` 初始状态对象。
 - 不能同时写 `component` 和 `type`。
+- 声明式节点只做 UI/布局/表单/表格/小测；当前**没有**声明式 SVG、图形、波形、图表、位域节点。需要这类图形时不要编造 `svg` / `rect` / `waveform` / `bitfield` 节点，改用 `assets/*.svg` 静态图或本地 HTML 沙箱组件。
 - 状态绑定：控件用 `bind: "state键名"`；非控件用 `value` / `checked` 初始值。
 - 复合节点：`tabs` / `accordion` / `table` / `quiz` 由宿主直接提供结构和交互；`tabs` / `accordion` / `quiz` 的内部状态会自动保存在组件 state 中（键形如 `root.0:tab`、`root.0:acc:0`、`root.0:quiz:sel`），不需要手写 bind；`reset` 动作会连同这些内部状态一起复位。
 - 动作白名单：`set` / `toggle` / `add` / `reset`。set 写值；toggle 翻转布尔；add 数字加减可带 min/max；reset 恢复初始 state（带 state 时只重置该键）
@@ -265,6 +294,21 @@ Lucide 线性图标；只允许 docs/generated/ream-icons.json 中列出的静�
 - 组件通过 `window.__REAM_PROPS__`（兼容旧 `window.__MDTOOL_PROPS__`）读取合并后的 props；样式使用 `--ui-*` token（如 `--ui-background`、`--ui-surface`、`--ui-text`、`--ui-border`、`--ui-primary`、`--ui-accent`、`--ui-danger`、`--ui-radius`、`--ui-font-family`）或内联 CSS。
 - 安全：sandbox: sandbox="allow-scripts"（绝不给 allow-same-origin）；csp: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'；themeSync: 宿主注入 --ui-* token；主题变化通过 postMessage({type:"ream:theme", tokens}) 同步（同时发旧 mdtool:theme 兼容），不重建 iframe；resize: 仅接受组件发来的 ream:resize（兼容旧 mdtool:resize）高度消息（80–1200）；localOnly: 只读取文档同目录 components/<id>/，不做联网组件库、全局组件库或 zip 管理页
 - AI 输出 HTML 组件时必须同时给出 `manifest.json` 和 `index.html` 的完整内容；不能引用网络资源。
+- 动态教学图（电路通断、电平波形、协议时序、状态机、寄存器位域等）优先用这种沙箱组件：在 `index.html` 里用内联 `<svg viewBox="...">` 或 `<canvas>` 画主体，按钮/开关/滑块通过 JS 改变 SVG/Canvas 的路径、颜色、文字、连线或波形，而不是只切换说明文字。
+- 沙箱组件的最小结构：
+  ```html
+  <!doctype html><html><head><meta charset="utf-8"><style>
+    /* 使用 var(--ui-surface)、var(--ui-text)、var(--ui-border)、var(--ui-accent) 等 --ui-* token */
+    body{margin:0;font-family:var(--ui-font-family,system-ui);color:var(--ui-text,#1f2328);background:transparent}
+  </style></head><body>
+    <svg viewBox="0 0 480 260" role="img" aria-label="...">...</svg>
+    <button type="button" id="toggle">按下按键</button>
+    <script>
+      var props = window.__REAM_PROPS__ || {};
+      // 监听按钮/开关，更新 SVG 的 class、路径、文字、电压/状态读数
+    </script>
+  </body></html>
+  ```
 
 ## 5. 最小示例
 
@@ -331,17 +375,37 @@ Lucide 线性图标；只允许 docs/generated/ream-icons.json 中列出的静�
 { "component": "gpio-led", "props": { "pin": 13, "initialOn": false } }
 ```
 
+### 5.4 教学可视化组合示例（静态 SVG + 动态沙箱 + 自检 Quiz）
+
+文档正文中：
+
+````md
+![推挽输出与开漏输出级对比](./assets/gpio-output-stages.svg)
+
+```ream-ui
+{ "component": "gpio-button-pullup", "props": { "pin": "PA0", "vdd": "3.3 V" } }
+```
+````
+
+同时交付：
+- `assets/gpio-output-stages.svg`：标注 VDD / GND / 上管 / 下管 / 引脚 / 电平的静态对比图；
+- `components/gpio-button-pullup/manifest.json` + `index.html`：用内联 SVG 画上拉电阻、按键和 PA0，按下按键时线路闭合、节点颜色/电压/IDR 同步变化；
+- 可再用一个 `quiz` 节点做自测，但不要把 Quiz 当作原理图或波形图的替代品。
+
 ## 6. 当前未支持（不要编造）
 
 - 声明式 UI 在编辑模式目前仍显示 JSON 代码块，不渲染交互
 - 声明式组件状态目前仅存于实例内存，不持久化，切模式/重新打开会重置
+- 声明式节点暂无 SVG / rect / path / waveform / chart / bitfield 等绘图节点，图形教学请用 assets/*.svg 或本地 HTML 沙箱组件
 - 尚无 Tree / Stepper / Timeline / Flashcards / Chart 等其他复合节点
 - 尚无 Mermaid / WaveDrom / ECharts 围栏渲染（规划中）
 
 ## 7. 生成后检查
 
 1. 所有 `ream-ui` 围栏必须是合法 JSON，节点名、字段名、图标名都在本文件中。
-2. 每个交互控件必须真正改变 state 或执行动作；不要放无功能按钮。
-3. 声明式 UI 只在预览模式渲染；同一组件不同实例状态隔离；刷新/切模式会重置。
-4. 复杂仿真才用 HTML 沙箱，且必须随 `.md` 提供完整 `components/<id>/` 文件；不能联网。
-5. 完整机器可读文件（如 AI 能读多个文件）：`docs/generated/ream-capabilities.json`、`ream-ui.schema.json`、`ream-icons.json`。
+2. 每个交互控件必须真正改变 state、动作或图形状态；不要放无功能按钮，也不要用只换文字的卡片冒充教学仿真。
+3. 需要图示的知识点是否有对应的 `assets/*.svg` 或 HTML 沙箱动态图？图形是否标注信号、电压、单位、方向和状态？
+4. 动态组件的操作是否真的改变图形（线路/开关/颜色/波形/指针/数值），而不仅是切换文案？
+5. 复杂仿真才用 HTML 沙箱，且必须随 `.md` 提供完整 `components/<id>/` 文件；不能联网。
+6. 声明式 UI 只在预览模式渲染；同一组件不同实例状态隔离；刷新/切模式会重置。
+7. 完整机器可读文件（如 AI 能读多个文件）：`docs/generated/ream-capabilities.json`、`ream-ui.schema.json`、`ream-icons.json`。
