@@ -80,6 +80,18 @@
         },
         {
           "$ref": "#/$defs/node_statistic"
+        },
+        {
+          "$ref": "#/$defs/node_tabs"
+        },
+        {
+          "$ref": "#/$defs/node_accordion"
+        },
+        {
+          "$ref": "#/$defs/node_table"
+        },
+        {
+          "$ref": "#/$defs/node_quiz"
         }
       ]
     },
@@ -1265,6 +1277,137 @@
         "suffix": {
           "type": "string",
           "description": "数值后缀，如 \" V\"、\" %\""
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_tabs": {
+      "title": "tabs",
+      "description": "标签页：点击切换显示不同子节点内容（内部状态用 path 键自动保存在组件 state 中，无需外部 state）",
+      "type": "object",
+      "required": [
+        "type",
+        "tabs"
+      ],
+      "properties": {
+        "type": {
+          "const": "tabs"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "tabs": {
+          "description": "标签页数组：{ label: string|绑定文本, value?: string|number, children?: 节点数组 }；value 缺省用下标"
+        },
+        "bind": {
+          "type": "string",
+          "description": "可选：把当前标签的 value 绑定到外部 state 键名（不写则用内部状态）"
+        },
+        "value": {
+          "description": "未绑定时的初始激活标签 value"
+        },
+        "onChange": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/action"
+              }
+            }
+          ],
+          "description": "切换标签后的额外动作"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_accordion": {
+      "title": "accordion",
+      "description": "折叠面板：点击标题展开/收起子节点内容",
+      "type": "object",
+      "required": [
+        "type",
+        "items"
+      ],
+      "properties": {
+        "type": {
+          "const": "accordion"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "items": {
+          "description": "折叠项数组：{ title: string|绑定文本, children?: 节点数组, defaultOpen?: boolean }"
+        },
+        "multiple": {
+          "type": "boolean",
+          "description": "是否允许多项同时展开，默认 false（每次只展开一项）"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_table": {
+      "title": "table",
+      "description": "声明式数据表格：表头对齐 + 行数据，支持状态绑定单元格",
+      "type": "object",
+      "required": [
+        "type",
+        "headers"
+      ],
+      "properties": {
+        "type": {
+          "const": "table"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "headers": {
+          "description": "表头数组：字符串或 { label: string, align?: \"left\"|\"center\"|\"right\" }"
+        },
+        "rows": {
+          "description": "二维数组，每行单元格为字符串/数字/布尔或状态绑定文本对象"
+        },
+        "caption": {
+          "$ref": "#/$defs/boundText",
+          "description": "可选表格标题/说明"
+        }
+      },
+      "additionalProperties": true
+    },
+    "node_quiz": {
+      "title": "quiz",
+      "description": "单项选择题：选择选项、提交判分、显示正确答案与解析，可重新作答",
+      "type": "object",
+      "required": [
+        "type",
+        "question",
+        "options",
+        "answer"
+      ],
+      "properties": {
+        "type": {
+          "const": "quiz"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "question": {
+          "$ref": "#/$defs/boundText",
+          "description": "题干文字（支持状态绑定文本）"
+        },
+        "options": {
+          "$ref": "#/$defs/options",
+          "description": "2–8 个字符串选项（按顺序自动标 A/B/C…）"
+        },
+        "answer": {
+          "type": "number",
+          "description": "正确答案的 0 起始选项下标，如 0 表示 A"
+        },
+        "explanation": {
+          "$ref": "#/$defs/boundText",
+          "description": "可选：答对/答错后显示的解析文字"
         }
       },
       "additionalProperties": true

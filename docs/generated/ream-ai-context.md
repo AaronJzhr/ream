@@ -1,7 +1,7 @@
-# Ream AI 上下文包（单文件版 · v0.9.0）
+# Ream AI 上下文包（单文件版 · v0.10.0）
 
 > 这是给 AI 的「Ream 笔记生成说明书」，不是一篇要渲染的笔记。请完整读取本文件后再开始生成。
-> 本文件由 `npm run ai:resources` 从 `src/lib/uiSchemaData.ts` 自动生成；当前支持 21 种声明式节点、88 个图标。
+> 本文件由 `npm run ai:resources` 从 `src/lib/uiSchemaData.ts` 自动生成；当前支持 25 种声明式节点、88 个图标。
 
 ## 0. 硬性规则
 
@@ -17,7 +17,7 @@
 - **编辑**（`mode=edit`）：Milkdown 实时渲染单页反向编辑，已支持行内源码纯文本与 HTML 块
 - **源码**（`mode=source`）：纯文本 Markdown 源码编辑
 
-- **声明式 UI**（围栏 `ream-ui`，declarative）：同一围栏块里写 { "type": "card", ... } 的受限 JSON；由宿主 React 用 --ui-* 设计 token 渲染
+- **声明式 UI**（围栏 `ream-ui`，declarative）：同一围栏块里写 { "type": "card", ... } 的受限 JSON；由宿主 React 用 --ui-* 设计 token 渲染；复合节点（tabs/accordion/table/quiz）由宿主直接提供结构和交互
 - **本地 HTML 沙箱组件**（围栏 `ream-ui`，local-html）：同一围栏块里写 { "component": "目录名", "props": {...} }；读取文档同目录 components/<id>/manifest.json + index.html，在 sandbox="allow-scripts" 的隔离 iframe 中运行
 
 ## 2. 声明式 UI 协议
@@ -26,6 +26,7 @@
 - 根节点通常用 `card`；顶层可带 `state` 初始状态对象。
 - 不能同时写 `component` 和 `type`。
 - 状态绑定：控件用 `bind: "state键名"`；非控件用 `value` / `checked` 初始值。
+- 复合节点：`tabs` / `accordion` / `table` / `quiz` 由宿主直接提供结构和交互；`tabs` / `accordion` / `quiz` 的内部状态会自动保存在组件 state 中（键形如 `root.0:tab`、`root.0:acc:0`、`root.0:quiz:sel`），不需要手写 bind；`reset` 动作会连同这些内部状态一起复位。
 - 动作白名单：`set` / `toggle` / `add` / `reset`。set 写值；toggle 翻转布尔；add 数字加减可带 min/max；reset 恢复初始 state（带 state 时只重置该键）
 - 文本绑定：字符串/数字/布尔，或 `{ "state": "键名", "map": {...}, "true": "...", "false": "...", "prefix": "...", "suffix": "..." }`
 - 条件显隐：`"visibleWhen": { "state": "键名", "equals": ..., "notEquals": ..., "in": [...], "truthy": true/false, "falsy": true/false }`
@@ -212,6 +213,35 @@ Lucide 线性图标；只允许 docs/generated/ream-icons.json 中列出的静�
   - `prefix`（string）：数值前缀
   - `suffix`（string）：数值后缀，如 " V"、" %"
 
+#### `tabs`（复合节点）
+标签页：点击切换显示不同子节点内容（内部状态用 path 键自动保存在组件 state 中，无需外部 state）
+
+  - `tabs`（any（必填））：标签页数组：{ label: string|绑定文本, value?: string|number, children?: 节点数组 }；value 缺省用下标
+  - `bind`（string）：可选：把当前标签的 value 绑定到外部 state 键名（不写则用内部状态）
+  - `value`（any）：未绑定时的初始激活标签 value
+  - `onChange`（actions）：切换标签后的额外动作
+
+#### `accordion`（复合节点）
+折叠面板：点击标题展开/收起子节点内容
+
+  - `items`（any（必填））：折叠项数组：{ title: string|绑定文本, children?: 节点数组, defaultOpen?: boolean }
+  - `multiple`（boolean）：是否允许多项同时展开，默认 false（每次只展开一项）
+
+#### `table`（复合节点）
+声明式数据表格：表头对齐 + 行数据，支持状态绑定单元格
+
+  - `headers`（any（必填））：表头数组：字符串或 { label: string, align?: "left"|"center"|"right" }
+  - `rows`（any）：二维数组，每行单元格为字符串/数字/布尔或状态绑定文本对象
+  - `caption`（text）：可选表格标题/说明
+
+#### `quiz`（复合节点）
+单项选择题：选择选项、提交判分、显示正确答案与解析，可重新作答
+
+  - `question`（text（必填））：题干文字（支持状态绑定文本）
+  - `options`（options（必填））：2–8 个字符串选项（按顺序自动标 A/B/C…）
+  - `answer`（number（必填））：正确答案的 0 起始选项下标，如 0 表示 A
+  - `explanation`（text）：可选：答对/答错后显示的解析文字
+
 ## 3. 图标清单（共 88 个）
 
 只允许使用下面列出的 kebab-case 名称。`icon` 节点写法：`{ "type": "icon", "name": "cpu", "size": "xs|sm|md|lg", "color": "default|muted|primary|accent|success|warning|danger", "strokeWidth": 1, "label": "可选无障碍名称" }`；`button` 可加 `"icon": "power"` 和 `"iconPosition": "left|right"`。
@@ -263,7 +293,39 @@ Lucide 线性图标；只允许 docs/generated/ream-icons.json 中列出的静�
 }
 ```
 
-### 5.2 HTML 沙箱组件调用
+### 5.2 复合节点示例（Tabs + Quiz）
+
+```ream-ui
+{
+  "type": "card",
+  "title": "GPIO 自测",
+  "children": [
+    {
+      "type": "tabs",
+      "tabs": [
+        {
+          "label": "概念",
+          "children": [{ "type": "text", "text": "开漏输出只能主动拉低。" }]
+        },
+        {
+          "label": "自测",
+          "children": [
+            {
+              "type": "quiz",
+              "question": "开漏输出高电平需要什么？",
+              "options": ["内部下拉", "外部上拉", "引脚悬空"],
+              "answer": 1,
+              "explanation": "开漏输出输出高电平时是高阻态，需要外部上拉电阻。"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+### 5.3 HTML 沙箱组件调用
 
 ```ream-ui
 { "component": "gpio-led", "props": { "pin": 13, "initialOn": false } }
@@ -272,8 +334,8 @@ Lucide 线性图标；只允许 docs/generated/ream-icons.json 中列出的静�
 ## 6. 当前未支持（不要编造）
 
 - 声明式 UI 在编辑模式目前仍显示 JSON 代码块，不渲染交互
-- 声明式组件的 state 仅存于实例内存，不持久化到文件
-- 尚无 Tabs / Accordion / Tree / Table / Quiz / Chart 声明式节点
+- 声明式组件状态目前仅存于实例内存，不持久化，切模式/重新打开会重置
+- 尚无 Tree / Stepper / Timeline / Flashcards / Chart 等其他复合节点
 - 尚无 Mermaid / WaveDrom / ECharts 围栏渲染（规划中）
 
 ## 7. 生成后检查
