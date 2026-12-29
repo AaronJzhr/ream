@@ -1,4 +1,4 @@
-# Ream AI 上下文包（单文件版 · v0.11.0）
+# Ream AI 上下文包（单文件版 · v0.11.1）
 
 > 这是给 AI 的「Ream 笔记生成说明书」，不是一篇要渲染的笔记。请完整读取本文件后再开始生成。
 > 本文件由 `npm run ai:resources` 从 `src/lib/uiSchemaData.ts` 自动生成；当前支持 37 种声明式节点、88 个图标。
@@ -6,8 +6,8 @@
 ## 0. 硬性规则
 
 1. 先设计教学表达再选实现：知识正文用普通 Markdown（标题/列表/表格/公式/代码/图片/引用），涉及结构、原理、波形、状态变化时必须配可视化，不要默认堆基础控件。
-2. 声明式 UI 现在支持 37 种节点：基础 UI、复合节点（tabs/accordion/table/quiz）和 12 种 SVG 绘图节点（svg / svg-rect / svg-circle / svg-ellipse / svg-line / svg-polyline / svg-polygon / svg-path / svg-text / svg-g / svg-arrow / svg-grid）；简单结构图、电路图、框图、坐标系/波形优先用声明式 svg 节点并绑定 state。
-3. 声明式 svg 只支持白名单 svg-* 节点与属性，不支持脚本、滤镜、marker、逐帧动画或参数化专业组件（chip/register/waveform 等）；复杂静态插图可画成 assets/*.svg 用 Markdown 图片引用，复杂动态仿真用本地 HTML 沙箱组件。
+2. 声明式 UI 现在支持 37 种节点：基础 UI、复合节点（tabs/accordion/table/quiz）和 12 种 SVG 绘图节点（svg / svg-rect / svg-circle / svg-ellipse / svg-line / svg-polyline / svg-polygon / svg-path / svg-text / svg-g / svg-arrow / svg-grid；svg 子节点也接受容器内别名 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid）；简单结构图、电路图、框图、坐标系/波形优先用声明式 svg 节点并绑定 state，支持坐标/尺寸/颜色/透明度/文字/rotate 旋转与 visibleWhen 条件显隐。
+3. 声明式 svg 只支持白名单 svg-* 节点与属性，属性/范围/动作都严格校验：禁止 script、foreignObject、href、style、url() 外部资源、任意事件属性与 JS 表达式；不支持滤镜、marker、逐帧动画或参数化专业组件（chip/register/waveform 等）。复杂静态插图可画成 assets/*.svg 用 Markdown 图片引用，复杂动态仿真用本地 HTML 沙箱组件。
 4. 动态电路、电平/时序/协议、状态切换：简单场景优先用声明式 svg + state 绑定 + 图形 onClick（set/toggle/add/reset）；需要 Canvas 动画/算法仿真时用本地 HTML 沙箱组件：提供完整 components/<id>/manifest.json + index.html，用内联 SVG/Canvas + 原生 JS 实现，并让按钮/开关/滑块直接改变图形（线路/开关/颜色/波形/数值）。
 5. 所有按钮/开关/滑块/选择器必须绑定 state、动作或 JS 事件，不要放无功能的装饰按钮；图形应标注信号、电压、单位、方向和状态。
 6. 节点、字段、svg-* 子节点名、图标名、组件名必须来自本清单与 icons 文件，不要编造不存在的节点（如 waveform / bitfield / chip）；不确定就查本文件或直接说明不支持。
@@ -17,7 +17,7 @@
 
 **总原则**：先做教学内容设计，再选实现方式：知识讲解的目标是让读者看懂原理，不要默认生成 card + text + switch + alert 的纯文字控件；交互必须服务于观察原理。
 
-**声明式 UI 的边界**：声明式 UI 包含基础 UI/复合节点和 12 种 SVG 基础绘图节点（svg 容器 + svg-rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid），可以画芯片结构、框图、电路和坐标系并用 state 绑定颜色/坐标/显隐/文字；但还没有参数化专业组件（chip/pinout/register/waveform/state-machine 等），也没有脚本、滤镜、逐帧动画。
+**声明式 UI 的边界**：声明式 UI 包含基础 UI/复合节点和 12 种 SVG 基础绘图节点（svg 容器 + svg-rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid，svg 内也接受无前缀别名 rect/circle/.../text/g/arrow/grid），可以画芯片结构、框图、电路和坐标系并用 state 绑定颜色/坐标/尺寸/透明度/文字/旋转（rotate/rotateX/rotateY）与条件显隐；SVG 属性严格白名单与范围校验，禁止 script/foreignObject/href/style/外部资源和任意事件；但还没有参数化专业组件（chip/pinout/register/waveform/state-machine 等），也没有脚本、滤镜、逐帧动画。
 
 **静态图（结构 / 电路 / 框图 / 流程）**：涉及硬件结构、内部原理、模块关系、数据流向、电路图、框图、流程图时，优先用声明式 svg 节点绘制（可随主题/状态变化、可直接交互）；较复杂的静态插图也可以画成 SVG 文件保存到文档同目录 assets/，正文用 Markdown 图片语法 ![说明](./assets/xxx.svg) 引用；图中标注信号名、元件、方向、单位和状态。
 
@@ -45,7 +45,7 @@
 - **编辑**（`mode=edit`）：Milkdown 实时渲染单页反向编辑，已支持行内源码纯文本与 HTML 块
 - **源码**（`mode=source`）：纯文本 Markdown 源码编辑
 
-- **声明式 UI**（围栏 `ream-ui`，declarative）：同一围栏块里写 { "type": "card", ... } 的受限 JSON；由宿主 React 用 --ui-* 设计 token 渲染；包含基础 UI 节点、复合节点（tabs/accordion/table/quiz）与 12 种 SVG 绘图节点（svg / svg-rect / svg-circle / svg-ellipse / svg-line / svg-polyline / svg-polygon / svg-path / svg-text / svg-g / svg-arrow / svg-grid），图形属性可绑定 state
+- **声明式 UI**（围栏 `ream-ui`，declarative）：同一围栏块里写 { "type": "card", ... } 的受限 JSON；由宿主 React 用 --ui-* 设计 token 渲染；包含基础 UI 节点、复合节点（tabs/accordion/table/quiz）与 12 种 SVG 绘图节点（svg / svg-rect / svg-circle / svg-ellipse / svg-line / svg-polyline / svg-polygon / svg-path / svg-text / svg-g / svg-arrow / svg-grid；svg 子节点也接受 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid 别名）；图形属性支持状态绑定、rotate 旋转、主题变量与白名单动作，SVG 属性/范围严格校验（禁止 script/foreignObject/href/外部资源/任意事件）
 - **本地 HTML 沙箱组件**（围栏 `ream-ui`，local-html）：同一围栏块里写 { "component": "目录名", "props": {...} }；读取文档同目录 components/<id>/manifest.json + index.html，在 sandbox="allow-scripts" 的隔离 iframe 中运行
 
 ## 2. 声明式 UI 协议
@@ -53,8 +53,10 @@
 - 围栏：使用 `ream-ui` 围栏包裹合法 JSON（双引号、无注释、无尾随逗号）。
 - 根节点通常用 `card`；顶层可带 `state` 初始状态对象。
 - 不能同时写 `component` 和 `type`。
-- 声明式节点分为基础 UI、复合节点（`tabs` / `accordion` / `table` / `quiz`）和 12 种 SVG 绘图节点：`svg`（容器，必填 `viewBox`）、`svg-rect`、`svg-circle`、`svg-ellipse`、`svg-line`、`svg-polyline`、`svg-polygon`、`svg-path`、`svg-text`、`svg-g`（分支分组）、`svg-arrow`（便捷箭头，头部自动生成）、`svg-grid`（绘图辅助网格）。因已有同名基础节点 `text` / `grid`，SVG 节点统一带 `svg-` 前缀，**不要写裸 `text` / `grid` 冒充图形节点**。
-- SVG 容器的 `children` 只能放 `svg-*` 图形节点（不支持 HTML 节点、图标或嵌套 `svg`）；`svg-g` 可嵌套 `svg-*` 图形节点。属性 `fill` / `stroke` / `strokeWidth` / `opacity` / 坐标 / `points` / `d` / `text` 等既可写静态值，也可写状态绑定对象（`{ "state": "led", "true": "#22c55e", "false": "#64748b" }` 或 `{ "state": "mode", "map": {...} }`）；SVG 图形可加 `onClick`（或 `action`）执行动作白名单。颜色优先用 `var(--ui-*)`（如 `var(--ui-text)`、`var(--ui-accent)`、`var(--ui-border-strong)`）或明确色值。
+- 声明式节点分为基础 UI、复合节点（`tabs` / `accordion` / `table` / `quiz`）和 12 种 SVG 绘图节点：`svg`（容器，必填 `viewBox`，4 个数字且宽高 > 0）、`svg-rect`、`svg-circle`、`svg-ellipse`、`svg-line`、`svg-polyline`、`svg-polygon`、`svg-path`、`svg-text`、`svg-g`（分组）、`svg-arrow`（便捷箭头，头部自动生成）、`svg-grid`（辅助网格）。**推荐使用 `svg-*` 规范名**；在 `svg` / `svg-g` 的子节点里也接受容器内别名：`rect` / `circle` / `ellipse` / `line` / `polyline` / `polygon` / `path` / `text` / `g` / `arrow` / `grid`（校验前会自动归一化；在卡片等其他容器里 `text` / `grid` 仍是正文和布局节点）。
+- SVG 容器的 `children` 只能放 `svg-*` 图形节点或上述容器内别名（不支持 HTML 节点、图标、`script`、`foreignObject`、图片/外部引用或嵌套 `svg`）；`svg-g` 可嵌套 SVG 图形节点。
+- 白名单属性：坐标/尺寸 `x/y/cx/cy/r/rx/ry/x1/y1/x2/y2/width/height`、`points`、`d`、`viewBox`、`fill`、`stroke`、`strokeWidth`、`strokeDasharray`、`strokeLinecap`、`strokeLinejoin`、`opacity`、`fillOpacity`、`strokeOpacity`、`transform`、`rotate`（角度，默认绕图形中心旋转）、`rotateX` / `rotateY`（可选旋转中心）、`text`、`fontSize`、`fontWeight`、`fontFamily`、`textAnchor`、`dominantBaseline`、`headSize`、`dashed`、`columns`、`rows`、`label`、`preserveAspectRatio`、`onClick`（或 `action`）、`visibleWhen`。**所有属性都做白名单与范围校验**：未知字段、`href`/`style`/`class`、`onLoad` 等任意事件、`url(...)` 颜色/外部资源都会被拒绝；`opacity` 等透明度 0–1，`strokeWidth` 0–100，`fontSize` 1–400，网格 `columns/rows` 1–100，`rotate` ±3600。
+- 属性既可写静态值，也可写状态绑定对象（`{ "state": "led", "true": "#22c55e", "false": "#64748b" }` 或 `{ "state": "mode", "map": {...} }`）；绑定对象只允许 `state` / `map` / `true` / `false`，文字类可再加 `prefix` / `suffix`（数值/颜色类不接受 prefix/suffix）。SVG 图形可加 `onClick`（或 `action`）执行动作白名单；`svg` 容器本身和 `svg-grid` 不接收点击事件。颜色优先用 `var(--ui-*)`（如 `var(--ui-text)`、`var(--ui-accent)`、`var(--ui-danger)`、`var(--ui-border-strong)`）或明确色值；SVG 默认 `width:100%` 响应式缩放。
 - 声明式 SVG 不支持 script、滤镜、marker、SMIL/逐帧动画和参数化专业组件（chip / pinout / register / waveform / state-machine 等）；这些用 `assets/*.svg` 静态图或本地 HTML 沙箱组件，不要编造不存在的节点名。
 - 状态绑定：控件用 `bind: "state键名"`；非控件用 `value` / `checked` 初始值。
 - 复合节点：`tabs` / `accordion` / `table` / `quiz` 由宿主直接提供结构和交互；`tabs` / `accordion` / `quiz` 的内部状态会自动保存在组件 state 中（键形如 `root.0:tab`、`root.0:acc:0`、`root.0:quiz:sel`），不需要手写 bind；`reset` 动作会连同这些内部状态一起复位。
@@ -274,12 +276,12 @@ Lucide 线性图标；只允许 docs/generated/ream-icons.json 中列出的静�
   - `explanation`（text）：可选：答对/答错后显示的解析文字
 
 #### `svg`（SVG 绘图）
-SVG 绘图容器：用 viewBox 定义坐标系，children 只能放 svg-* 图形节点；可画芯片结构图、框图、电路、流程图，图形属性可绑定组件 state
+SVG 绘图容器：viewBox 必填（4 个数字，宽高必须 >0），children 只能放 svg-* 图形节点（也接受容器内别名 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid）；响应式缩放并跟随 --ui-* 主题变量；禁止 script/foreignObject/href/style/外部资源/任意事件
 
-  - `viewBox`（string（必填））：坐标系，4 个数字字符串，如 "0 0 320 200"
+  - `viewBox`（string（必填））：坐标系，4 个数字字符串，如 "0 0 320 200"（宽高必须 >0）
   - `label`（text）：无障碍说明（aria-label），可选
-  - `preserveAspectRatio`（string）：默认 "xMidYMid meet"
-  - `children`（nodes（必填））：SVG 子节点数组（只能是 svg-* 图形节点）
+  - `preserveAspectRatio`（string）：默认 "xMidYMid meet"；可选 none / xMidYMid meet / xMinYMin slice 等
+  - `children`（nodes（必填））：SVG 子节点数组（只能是 svg-* 图形节点或容器内别名）
 
 #### `svg-rect`（SVG 绘图）
 矩形（芯片外壳、模块框、寄存器位格等）
@@ -290,13 +292,20 @@ SVG 绘图容器：用 viewBox 定义坐标系，children 只能放 svg-* 图形
   - `height`（any）：高
   - `rx`（any）：圆角半径 x，可选
   - `ry`（any）：圆角半径 y，可选
-  - `fill`（any）：填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
-  - `stroke`（any）：描边色：颜色/变量/状态绑定对象
-  - `strokeWidth`（any）：线宽，数字或状态绑定
-  - `strokeDasharray`（string）：虚线样式，如 "5 4"
+  - `fill`（any）：填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
+  - `stroke`（any）：描边色（同 fill 规则），支持状态绑定
+  - `strokeWidth`（any）：线宽 0–100，数字或状态绑定
+  - `strokeDasharray`（any）：虚线样式，如 "5 4" 或 "none"，也支持绑定
+  - `strokeLinecap`（any）：线端样式 butt/round/square，也支持绑定
+  - `strokeLinejoin`（any）：拐角样式 miter/round/bevel，也支持绑定
   - `opacity`（any）：整体透明度 0–1，数字或状态绑定
-  - `transform`（string）：SVG transform，如 "translate(10,20) rotate(30)"
-  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）
+  - `fillOpacity`（any）：填充透明度 0–1，数字或状态绑定
+  - `strokeOpacity`（any）：描边透明度 0–1，数字或状态绑定
+  - `transform`（any）：SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 "translate(10,20) rotate(30)"；也支持绑定
+  - `rotate`（any）：旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）
+  - `rotateX`（any）：旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）
+  - `rotateY`（any）：旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）
+  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件
 
 #### `svg-circle`（SVG 绘图）
 圆形（LED、节点、定位点等）；颜色/半径可绑定状态
@@ -304,13 +313,20 @@ SVG 绘图容器：用 viewBox 定义坐标系，children 只能放 svg-* 图形
   - `cx`（any）：圆心 x
   - `cy`（any）：圆心 y
   - `r`（any）：半径
-  - `fill`（any）：填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
-  - `stroke`（any）：描边色：颜色/变量/状态绑定对象
-  - `strokeWidth`（any）：线宽，数字或状态绑定
-  - `strokeDasharray`（string）：虚线样式，如 "5 4"
+  - `fill`（any）：填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
+  - `stroke`（any）：描边色（同 fill 规则），支持状态绑定
+  - `strokeWidth`（any）：线宽 0–100，数字或状态绑定
+  - `strokeDasharray`（any）：虚线样式，如 "5 4" 或 "none"，也支持绑定
+  - `strokeLinecap`（any）：线端样式 butt/round/square，也支持绑定
+  - `strokeLinejoin`（any）：拐角样式 miter/round/bevel，也支持绑定
   - `opacity`（any）：整体透明度 0–1，数字或状态绑定
-  - `transform`（string）：SVG transform，如 "translate(10,20) rotate(30)"
-  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）
+  - `fillOpacity`（any）：填充透明度 0–1，数字或状态绑定
+  - `strokeOpacity`（any）：描边透明度 0–1，数字或状态绑定
+  - `transform`（any）：SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 "translate(10,20) rotate(30)"；也支持绑定
+  - `rotate`（any）：旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）
+  - `rotateX`（any）：旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）
+  - `rotateY`（any）：旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）
+  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件
 
 #### `svg-ellipse`（SVG 绘图）
 椭圆
@@ -319,13 +335,20 @@ SVG 绘图容器：用 viewBox 定义坐标系，children 只能放 svg-* 图形
   - `cy`（any）：中心 y
   - `rx`（any）：水平半径
   - `ry`（any）：垂直半径
-  - `fill`（any）：填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
-  - `stroke`（any）：描边色：颜色/变量/状态绑定对象
-  - `strokeWidth`（any）：线宽，数字或状态绑定
-  - `strokeDasharray`（string）：虚线样式，如 "5 4"
+  - `fill`（any）：填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
+  - `stroke`（any）：描边色（同 fill 规则），支持状态绑定
+  - `strokeWidth`（any）：线宽 0–100，数字或状态绑定
+  - `strokeDasharray`（any）：虚线样式，如 "5 4" 或 "none"，也支持绑定
+  - `strokeLinecap`（any）：线端样式 butt/round/square，也支持绑定
+  - `strokeLinejoin`（any）：拐角样式 miter/round/bevel，也支持绑定
   - `opacity`（any）：整体透明度 0–1，数字或状态绑定
-  - `transform`（string）：SVG transform，如 "translate(10,20) rotate(30)"
-  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）
+  - `fillOpacity`（any）：填充透明度 0–1，数字或状态绑定
+  - `strokeOpacity`（any）：描边透明度 0–1，数字或状态绑定
+  - `transform`（any）：SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 "translate(10,20) rotate(30)"；也支持绑定
+  - `rotate`（any）：旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）
+  - `rotateX`（any）：旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）
+  - `rotateY`（any）：旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）
+  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件
 
 #### `svg-line`（SVG 绘图）
 直线（连线、引脚、分割线）；颜色/虚线可绑定状态
@@ -334,102 +357,155 @@ SVG 绘图容器：用 viewBox 定义坐标系，children 只能放 svg-* 图形
   - `y1`（any）：起点 y
   - `x2`（any）：终点 x
   - `y2`（any）：终点 y
-  - `fill`（any）：填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
-  - `stroke`（any）：描边色：颜色/变量/状态绑定对象
-  - `strokeWidth`（any）：线宽，数字或状态绑定
-  - `strokeDasharray`（string）：虚线样式，如 "5 4"
+  - `fill`（any）：填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
+  - `stroke`（any）：描边色（同 fill 规则），支持状态绑定
+  - `strokeWidth`（any）：线宽 0–100，数字或状态绑定
+  - `strokeDasharray`（any）：虚线样式，如 "5 4" 或 "none"，也支持绑定
+  - `strokeLinecap`（any）：线端样式 butt/round/square，也支持绑定
+  - `strokeLinejoin`（any）：拐角样式 miter/round/bevel，也支持绑定
   - `opacity`（any）：整体透明度 0–1，数字或状态绑定
-  - `transform`（string）：SVG transform，如 "translate(10,20) rotate(30)"
-  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）
+  - `fillOpacity`（any）：填充透明度 0–1，数字或状态绑定
+  - `strokeOpacity`（any）：描边透明度 0–1，数字或状态绑定
+  - `transform`（any）：SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 "translate(10,20) rotate(30)"；也支持绑定
+  - `rotate`（any）：旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）
+  - `rotateX`（any）：旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）
+  - `rotateY`（any）：旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）
+  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件
 
 #### `svg-polyline`（SVG 绘图）
 折线（连线路径、波形折线）
 
   - `points`（any（必填））：点列表："x,y x,y ..." 字符串、[x,y] 数组或数字数组，也支持状态绑定
-  - `fill`（any）：填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
-  - `stroke`（any）：描边色：颜色/变量/状态绑定对象
-  - `strokeWidth`（any）：线宽，数字或状态绑定
-  - `strokeDasharray`（string）：虚线样式，如 "5 4"
+  - `fill`（any）：填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
+  - `stroke`（any）：描边色（同 fill 规则），支持状态绑定
+  - `strokeWidth`（any）：线宽 0–100，数字或状态绑定
+  - `strokeDasharray`（any）：虚线样式，如 "5 4" 或 "none"，也支持绑定
+  - `strokeLinecap`（any）：线端样式 butt/round/square，也支持绑定
+  - `strokeLinejoin`（any）：拐角样式 miter/round/bevel，也支持绑定
   - `opacity`（any）：整体透明度 0–1，数字或状态绑定
-  - `transform`（string）：SVG transform，如 "translate(10,20) rotate(30)"
-  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）
+  - `fillOpacity`（any）：填充透明度 0–1，数字或状态绑定
+  - `strokeOpacity`（any）：描边透明度 0–1，数字或状态绑定
+  - `transform`（any）：SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 "translate(10,20) rotate(30)"；也支持绑定
+  - `rotate`（any）：旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）
+  - `rotateX`（any）：旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）
+  - `rotateY`（any）：旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）
+  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件
 
 #### `svg-polygon`（SVG 绘图）
 多边形（MOS 管、箭头头部、芯片定位缺口等）
 
   - `points`（any（必填））：点列表："x,y x,y ..." 字符串、[x,y] 数组或数字数组，也支持状态绑定
-  - `fill`（any）：填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
-  - `stroke`（any）：描边色：颜色/变量/状态绑定对象
-  - `strokeWidth`（any）：线宽，数字或状态绑定
-  - `strokeDasharray`（string）：虚线样式，如 "5 4"
+  - `fill`（any）：填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
+  - `stroke`（any）：描边色（同 fill 规则），支持状态绑定
+  - `strokeWidth`（any）：线宽 0–100，数字或状态绑定
+  - `strokeDasharray`（any）：虚线样式，如 "5 4" 或 "none"，也支持绑定
+  - `strokeLinecap`（any）：线端样式 butt/round/square，也支持绑定
+  - `strokeLinejoin`（any）：拐角样式 miter/round/bevel，也支持绑定
   - `opacity`（any）：整体透明度 0–1，数字或状态绑定
-  - `transform`（string）：SVG transform，如 "translate(10,20) rotate(30)"
-  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）
+  - `fillOpacity`（any）：填充透明度 0–1，数字或状态绑定
+  - `strokeOpacity`（any）：描边透明度 0–1，数字或状态绑定
+  - `transform`（any）：SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 "translate(10,20) rotate(30)"；也支持绑定
+  - `rotate`（any）：旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）
+  - `rotateX`（any）：旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）
+  - `rotateY`（any）：旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）
+  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件
 
 #### `svg-path`（SVG 绘图）
-任意路径（芯片定位缺口、自定义符号、曲线）
+任意路径（芯片定位缺口、自定义符号、曲线）；d 只允许 SVG path 命令与数字，必须以 M/m 开头
 
-  - `d`（string（必填））：SVG path d 属性，如 "M10 10 H60 V40 Z"
-  - `fill`（any）：填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
-  - `stroke`（any）：描边色：颜色/变量/状态绑定对象
-  - `strokeWidth`（any）：线宽，数字或状态绑定
-  - `strokeDasharray`（string）：虚线样式，如 "5 4"
+  - `d`（any（必填））：SVG path d 属性（字符串，必须以 M/m 开头，支持状态绑定），如 "M10 10 H60 V40 Z"
+  - `fill`（any）：填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
+  - `stroke`（any）：描边色（同 fill 规则），支持状态绑定
+  - `strokeWidth`（any）：线宽 0–100，数字或状态绑定
+  - `strokeDasharray`（any）：虚线样式，如 "5 4" 或 "none"，也支持绑定
+  - `strokeLinecap`（any）：线端样式 butt/round/square，也支持绑定
+  - `strokeLinejoin`（any）：拐角样式 miter/round/bevel，也支持绑定
   - `opacity`（any）：整体透明度 0–1，数字或状态绑定
-  - `transform`（string）：SVG transform，如 "translate(10,20) rotate(30)"
-  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）
+  - `fillOpacity`（any）：填充透明度 0–1，数字或状态绑定
+  - `strokeOpacity`（any）：描边透明度 0–1，数字或状态绑定
+  - `transform`（any）：SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 "translate(10,20) rotate(30)"；也支持绑定
+  - `rotate`（any）：旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）
+  - `rotateX`（any）：旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）
+  - `rotateY`（any）：旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）
+  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件
 
 #### `svg-text`（SVG 绘图）
-SVG 图中文字标注；text 支持状态绑定文本
+SVG 图中文字标注；text 支持状态绑定文本；fontFamily 可写字体族或 var(--ui-font-family)
 
-  - `x`（any）：文字 x
-  - `y`（any）：文字 y（基线位置）
-  - `text`（text（必填））：文字内容（支持状态绑定对象）
-  - `fontSize`（any）：字号，默认 13
-  - `fontWeight`（any）：字重，如 600 或 "bold"
-  - `textAnchor`（string）：水平对齐：start（默认）/middle/end；可选值：`start` / `middle` / `end`
-  - `dominantBaseline`（string）：垂直对齐，如 middle / central / hanging
-  - `fill`（any）：填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
-  - `stroke`（any）：描边色：颜色/变量/状态绑定对象
-  - `strokeWidth`（any）：线宽，数字或状态绑定
-  - `strokeDasharray`（string）：虚线样式，如 "5 4"
+  - `x`（any）：文字 x（数字或绑定）
+  - `y`（any）：文字 y（基线位置，数字或绑定）
+  - `text`（text（必填））：文字内容（字符串/数字/布尔或状态绑定对象，支持 prefix/suffix）
+  - `fontSize`（any）：字号 1–400，默认 13，支持绑定
+  - `fontWeight`（any）：字重 100–900 或 normal/bold/bolder/lighter，支持绑定
+  - `fontFamily`（any）：字体族，如 "Microsoft YaHei" 或 var(--ui-font-family)，支持绑定
+  - `textAnchor`（any）：水平对齐：start（默认）/middle/end，支持绑定
+  - `dominantBaseline`（any）：垂直对齐：auto/alphabetic/middle/central/hanging 等，支持绑定
+  - `fill`（any）：填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }
+  - `stroke`（any）：描边色（同 fill 规则），支持状态绑定
+  - `strokeWidth`（any）：线宽 0–100，数字或状态绑定
+  - `strokeDasharray`（any）：虚线样式，如 "5 4" 或 "none"，也支持绑定
+  - `strokeLinecap`（any）：线端样式 butt/round/square，也支持绑定
+  - `strokeLinejoin`（any）：拐角样式 miter/round/bevel，也支持绑定
   - `opacity`（any）：整体透明度 0–1，数字或状态绑定
-  - `transform`（string）：SVG transform，如 "translate(10,20) rotate(30)"
-  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）
+  - `fillOpacity`（any）：填充透明度 0–1，数字或状态绑定
+  - `strokeOpacity`（any）：描边透明度 0–1，数字或状态绑定
+  - `transform`（any）：SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 "translate(10,20) rotate(30)"；也支持绑定
+  - `rotate`（any）：旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）
+  - `rotateX`（any）：旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）
+  - `rotateY`（any）：旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）
+  - `onClick`（actions）：可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件
 
 #### `svg-g`（SVG 绘图）
-SVG 图形分组：children 放多个 svg-* 图形，可统一 transform/opacity，可整体绑定点击动作
+SVG 图形分组：children 放多个 svg-* 图形，可统一 fill/stroke/strokeWidth/opacity/transform/rotate，可整体绑定点击动作
 
-  - `children`（nodes（必填））：分组内的 SVG 子节点数组（只能是 svg-* 节点）
-  - `transform`（string）：整组变换，如 "translate(20,10)"
-  - `opacity`（any）：整组透明度，可绑定
+  - `children`（nodes（必填））：分组内的 SVG 子节点数组（只能是 svg-* 节点或容器内别名）
+  - `fill`（any）：整组填充色，可绑定
+  - `stroke`（any）：整组描边色，可绑定
+  - `strokeWidth`（any）：整组线宽 0–100，可绑定
+  - `strokeDasharray`（any）：整组虚线样式，如 "5 4"，可绑定
+  - `opacity`（any）：整组透明度 0–1，可绑定
+  - `transform`（any）：整组变换，如 "translate(20,10)"，可绑定
+  - `rotate`（any）：整组旋转角度（度），可绑定
+  - `rotateX`（any）：整组旋转中心 x（可选）
+  - `rotateY`（any）：整组旋转中心 y（可选）
   - `onClick`（actions）：可选：点击整组执行白名单动作
 
 #### `svg-arrow`（SVG 绘图）
-便捷箭头组件：从 (x1,y1) 指向 (x2,y2)，自动生成箭头头部；颜色/坐标可绑定状态
+便捷箭头组件：从 (x1,y1) 指向 (x2,y2)，自动生成箭头头部；颜色/坐标/旋转可绑定状态
 
-  - `x1`（any）：起点 x
+  - `x1`（any）：起点 x（数字或绑定）
   - `y1`（any）：起点 y
   - `x2`（any）：终点 x
   - `y2`（any）：终点 y
-  - `stroke`（any）：箭头颜色（也可用 color），支持绑定
-  - `strokeWidth`（any）：线宽，默认 2
-  - `headSize`（any）：箭头头部大小，默认 10
+  - `stroke`（any）：箭头颜色（颜色字符串/var(--ui-*)/绑定对象）
+  - `color`（any）：stroke 的别名（箭头颜色）
+  - `strokeWidth`（any）：线宽 0–100，默认 2，可绑定
+  - `strokeDasharray`（any）：虚线样式，如 "5 4"，可绑定
+  - `opacity`（any）：透明度 0–1，可绑定
+  - `headSize`（any）：箭头头部大小 1–200，默认 10，可绑定
   - `dashed`（boolean）：是否虚线（5 4）
-  - `opacity`（any）：透明度，可绑定
-  - `onClick`（actions）：可选点击动作
+  - `transform`（any）：变换字符串（translate/scale/rotate/skewX/skewY/matrix），可绑定
+  - `rotate`（any）：旋转角度（度），可绑定；默认绕中点旋转
+  - `rotateX`（any）：旋转中心 x（可选）
+  - `rotateY`（any）：旋转中心 y（可选）
+  - `onClick`（actions）：可选点击动作（白名单 set/toggle/add/reset）
 
 #### `svg-grid`（SVG 绘图）
-绘图辅助网格：在 svg 内画竖线/横线背景（不占节点数量），可配合 svg-line/polyline 画波形或坐标图
+绘图辅助网格：在 svg 内画竖线/横线背景，可配合 svg-line/polyline 画波形或坐标图
 
-  - `x`（any）：网格左上 x，默认 0
+  - `x`（any）：网格左上 x，默认 0（数字或绑定）
   - `y`（any）：网格左上 y，默认 0
-  - `width`（any）：网格宽度，默认 320
-  - `height`（any）：网格高度，默认 200
-  - `columns`（any）：列数（1–100，默认 10）
-  - `rows`（any）：行数（1–100，默认 8）
-  - `stroke`（any）：网格线颜色，默认 var(--ui-border-strong)
-  - `strokeWidth`（any）：网格线宽，默认 1
-  - `opacity`（any）：网格透明度，默认 0.45
+  - `width`（any）：网格宽度 0–100000，默认 320
+  - `height`（any）：网格高度 0–100000，默认 200
+  - `columns`（any）：列数（整数 1–100，默认 10）
+  - `rows`（any）：行数（整数 1–100，默认 8）
+  - `stroke`（any）：网格线颜色（颜色/var(--ui-*)/绑定），默认 var(--ui-border-strong)
+  - `strokeWidth`（any）：网格线宽 0–100，默认 1
+  - `opacity`（any）：网格透明度 0–1，默认 0.45
+  - `transform`（any）：网格变换字符串，可绑定
+  - `rotate`（any）：网格旋转角度（度），可绑定
+  - `rotateX`（any）：旋转中心 x（可选）
+  - `rotateY`（any）：旋转中心 y（可选）
 
 ## 3. 图标清单（共 88 个）
 
@@ -571,7 +647,42 @@ SVG 图形分组：children 放多个 svg-* 图形，可统一 transform/opacity
 }
 ```
 
-### 5.5 教学可视化组合示例（静态 SVG + 动态沙箱 + 自检 Quiz）
+### 5.5 常用 SVG 控制模式（AI 生成时优先复用这些写法）
+
+1. **按钮/开关控制颜色与文字**：`state` 定义 `on:false`；`svg-circle.fill`、`svg-line.stroke` 写状态绑定，HTML `button` / `switch` 用 `onClick:{ "op":"toggle", "state":"on" }`；标签用绑定文本。
+
+```json
+{ "type": "svg-circle", "cx": 100, "cy": 80, "r": 16, "fill": { "state": "on", "true": "#22c55e", "false": "#64748b" }, "onClick": { "op": "toggle", "state": "on" } }
+```
+
+2. **条件显隐（上拉/模式通路）**：`visibleWhen` 可放在任意 `svg-*` 节点上；例如按下按键显示闭合杠杆、切换模式显示不同方向的 `svg-arrow`：
+
+```json
+{ "type": "svg-line", "visibleWhen": { "state": "pressed", "equals": true }, "x1": 90, "y1": 156, "x2": 90, "y2": 190, "stroke": "#22c55e", "strokeWidth": 2.5 }
+```
+
+3. **滑块控制 PWM 占空比**：让 viewBox 里一个周期恰好占 100 单位（如 x=20..120），高电平脉冲 `svg-rect` 的 `width` 直接绑定 `duty`（0–100）；再加一条 `slider`（`min:0,max:100,step:5,unit:"%"`）绑定 `duty` 并显示读数。
+
+```json
+{ "type": "svg-rect", "x": 20, "y": 40, "width": { "state": "duty" }, "height": 40, "fill": "none", "stroke": "#61afef", "strokeWidth": 2.5 }
+```
+
+4. **可点击 16 位寄存器**：`state` 定义 `b15`…`b0`（布尔）和 `last`（数字）；每个位格用 `svg-g` 包裹一个 `svg-rect` + `svg-text`，`onClick` 写动作数组同时翻转该位并记录 `last`；矩形 `fill` 与文字绑定对应 `bN`。
+
+```json
+{
+  "type": "svg-g",
+  "onClick": [{ "op": "toggle", "state": "b8" }, { "op": "set", "state": "last", "value": 8 }],
+  "children": [
+    { "type": "svg-rect", "x": 185, "y": 46, "width": 23, "height": 48, "rx": 4, "fill": { "state": "b8", "true": "#6a57f2", "false": "var(--ui-surface-2)" } },
+    { "type": "svg-text", "x": 196.5, "y": 76, "text": { "state": "b8", "true": "1", "false": "0" }, "textAnchor": "middle", "fontSize": 15, "fontWeight": 700 }
+  ]
+}
+```
+
+5. **旋转与文字**：`rotate` 绑定角度（默认绕图形中心），`svg-text` 用 `text` 绑定字符串（需要拼接数字时用 `{ "state":"angle", "prefix":"旋转 ", "suffix":"°" }`），`fontFamily` 可写字体族或 `var(--ui-font-family)`。
+
+### 5.6 教学可视化组合示例（静态 SVG + 动态沙箱 + 自检 Quiz）
 
 文档正文中：
 

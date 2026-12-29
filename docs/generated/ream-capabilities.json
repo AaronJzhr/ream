@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "tool": "Ream",
-  "baseline": "v0.11.0",
+  "baseline": "v0.11.1",
   "generatedFrom": "src/lib/uiSchemaData.ts",
   "regenerate": "npm run ai:resources",
   "aiBundle": "docs/generated/ream-ai-context.md",
@@ -27,7 +27,7 @@
       "id": "declarative",
       "name": "声明式 UI",
       "fence": "ream-ui",
-      "description": "同一围栏块里写 { \"type\": \"card\", ... } 的受限 JSON；由宿主 React 用 --ui-* 设计 token 渲染；包含基础 UI 节点、复合节点（tabs/accordion/table/quiz）与 12 种 SVG 绘图节点（svg / svg-rect / svg-circle / svg-ellipse / svg-line / svg-polyline / svg-polygon / svg-path / svg-text / svg-g / svg-arrow / svg-grid），图形属性可绑定 state"
+      "description": "同一围栏块里写 { \"type\": \"card\", ... } 的受限 JSON；由宿主 React 用 --ui-* 设计 token 渲染；包含基础 UI 节点、复合节点（tabs/accordion/table/quiz）与 12 种 SVG 绘图节点（svg / svg-rect / svg-circle / svg-ellipse / svg-line / svg-polyline / svg-polygon / svg-path / svg-text / svg-g / svg-arrow / svg-grid；svg 子节点也接受 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid 别名）；图形属性支持状态绑定、rotate 旋转、主题变量与白名单动作，SVG 属性/范围严格校验（禁止 script/foreignObject/href/外部资源/任意事件）"
     },
     {
       "id": "local-html",
@@ -856,12 +856,12 @@
       {
         "type": "svg",
         "category": "SVG 绘图",
-        "description": "SVG 绘图容器：用 viewBox 定义坐标系，children 只能放 svg-* 图形节点；可画芯片结构图、框图、电路、流程图，图形属性可绑定组件 state",
+        "description": "SVG 绘图容器：viewBox 必填（4 个数字，宽高必须 >0），children 只能放 svg-* 图形节点（也接受容器内别名 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid）；响应式缩放并跟随 --ui-* 主题变量；禁止 script/foreignObject/href/style/外部资源/任意事件",
         "fields": [
           {
             "name": "viewBox",
             "kind": "string",
-            "description": "坐标系，4 个数字字符串，如 \"0 0 320 200\"",
+            "description": "坐标系，4 个数字字符串，如 \"0 0 320 200\"（宽高必须 >0）",
             "required": true
           },
           {
@@ -872,12 +872,12 @@
           {
             "name": "preserveAspectRatio",
             "kind": "string",
-            "description": "默认 \"xMidYMid meet\""
+            "description": "默认 \"xMidYMid meet\"；可选 none / xMidYMid meet / xMinYMin slice 等"
           },
           {
             "name": "children",
             "kind": "nodes",
-            "description": "SVG 子节点数组（只能是 svg-* 图形节点）",
+            "description": "SVG 子节点数组（只能是 svg-* 图形节点或容器内别名）",
             "required": true
           }
         ]
@@ -920,22 +920,32 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色：颜色/变量/状态绑定对象"
+            "description": "描边色（同 fill 规则），支持状态绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态绑定"
           },
           {
             "name": "strokeDasharray",
-            "kind": "string",
-            "description": "虚线样式，如 \"5 4\""
+            "kind": "any",
+            "description": "虚线样式，如 \"5 4\" 或 \"none\"，也支持绑定"
+          },
+          {
+            "name": "strokeLinecap",
+            "kind": "any",
+            "description": "线端样式 butt/round/square，也支持绑定"
+          },
+          {
+            "name": "strokeLinejoin",
+            "kind": "any",
+            "description": "拐角样式 miter/round/bevel，也支持绑定"
           },
           {
             "name": "opacity",
@@ -943,14 +953,39 @@
             "description": "整体透明度 0–1，数字或状态绑定"
           },
           {
+            "name": "fillOpacity",
+            "kind": "any",
+            "description": "填充透明度 0–1，数字或状态绑定"
+          },
+          {
+            "name": "strokeOpacity",
+            "kind": "any",
+            "description": "描边透明度 0–1，数字或状态绑定"
+          },
+          {
             "name": "transform",
-            "kind": "string",
-            "description": "SVG transform，如 \"translate(10,20) rotate(30)\""
+            "kind": "any",
+            "description": "SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 \"translate(10,20) rotate(30)\"；也支持绑定"
+          },
+          {
+            "name": "rotate",
+            "kind": "any",
+            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          },
+          {
+            "name": "rotateX",
+            "kind": "any",
+            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "rotateY",
+            "kind": "any",
+            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -977,22 +1012,32 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色：颜色/变量/状态绑定对象"
+            "description": "描边色（同 fill 规则），支持状态绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态绑定"
           },
           {
             "name": "strokeDasharray",
-            "kind": "string",
-            "description": "虚线样式，如 \"5 4\""
+            "kind": "any",
+            "description": "虚线样式，如 \"5 4\" 或 \"none\"，也支持绑定"
+          },
+          {
+            "name": "strokeLinecap",
+            "kind": "any",
+            "description": "线端样式 butt/round/square，也支持绑定"
+          },
+          {
+            "name": "strokeLinejoin",
+            "kind": "any",
+            "description": "拐角样式 miter/round/bevel，也支持绑定"
           },
           {
             "name": "opacity",
@@ -1000,14 +1045,39 @@
             "description": "整体透明度 0–1，数字或状态绑定"
           },
           {
+            "name": "fillOpacity",
+            "kind": "any",
+            "description": "填充透明度 0–1，数字或状态绑定"
+          },
+          {
+            "name": "strokeOpacity",
+            "kind": "any",
+            "description": "描边透明度 0–1，数字或状态绑定"
+          },
+          {
             "name": "transform",
-            "kind": "string",
-            "description": "SVG transform，如 \"translate(10,20) rotate(30)\""
+            "kind": "any",
+            "description": "SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 \"translate(10,20) rotate(30)\"；也支持绑定"
+          },
+          {
+            "name": "rotate",
+            "kind": "any",
+            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          },
+          {
+            "name": "rotateX",
+            "kind": "any",
+            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "rotateY",
+            "kind": "any",
+            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -1039,22 +1109,32 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色：颜色/变量/状态绑定对象"
+            "description": "描边色（同 fill 规则），支持状态绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态绑定"
           },
           {
             "name": "strokeDasharray",
-            "kind": "string",
-            "description": "虚线样式，如 \"5 4\""
+            "kind": "any",
+            "description": "虚线样式，如 \"5 4\" 或 \"none\"，也支持绑定"
+          },
+          {
+            "name": "strokeLinecap",
+            "kind": "any",
+            "description": "线端样式 butt/round/square，也支持绑定"
+          },
+          {
+            "name": "strokeLinejoin",
+            "kind": "any",
+            "description": "拐角样式 miter/round/bevel，也支持绑定"
           },
           {
             "name": "opacity",
@@ -1062,14 +1142,39 @@
             "description": "整体透明度 0–1，数字或状态绑定"
           },
           {
+            "name": "fillOpacity",
+            "kind": "any",
+            "description": "填充透明度 0–1，数字或状态绑定"
+          },
+          {
+            "name": "strokeOpacity",
+            "kind": "any",
+            "description": "描边透明度 0–1，数字或状态绑定"
+          },
+          {
             "name": "transform",
-            "kind": "string",
-            "description": "SVG transform，如 \"translate(10,20) rotate(30)\""
+            "kind": "any",
+            "description": "SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 \"translate(10,20) rotate(30)\"；也支持绑定"
+          },
+          {
+            "name": "rotate",
+            "kind": "any",
+            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          },
+          {
+            "name": "rotateX",
+            "kind": "any",
+            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "rotateY",
+            "kind": "any",
+            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -1101,22 +1206,32 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色：颜色/变量/状态绑定对象"
+            "description": "描边色（同 fill 规则），支持状态绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态绑定"
           },
           {
             "name": "strokeDasharray",
-            "kind": "string",
-            "description": "虚线样式，如 \"5 4\""
+            "kind": "any",
+            "description": "虚线样式，如 \"5 4\" 或 \"none\"，也支持绑定"
+          },
+          {
+            "name": "strokeLinecap",
+            "kind": "any",
+            "description": "线端样式 butt/round/square，也支持绑定"
+          },
+          {
+            "name": "strokeLinejoin",
+            "kind": "any",
+            "description": "拐角样式 miter/round/bevel，也支持绑定"
           },
           {
             "name": "opacity",
@@ -1124,14 +1239,39 @@
             "description": "整体透明度 0–1，数字或状态绑定"
           },
           {
+            "name": "fillOpacity",
+            "kind": "any",
+            "description": "填充透明度 0–1，数字或状态绑定"
+          },
+          {
+            "name": "strokeOpacity",
+            "kind": "any",
+            "description": "描边透明度 0–1，数字或状态绑定"
+          },
+          {
             "name": "transform",
-            "kind": "string",
-            "description": "SVG transform，如 \"translate(10,20) rotate(30)\""
+            "kind": "any",
+            "description": "SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 \"translate(10,20) rotate(30)\"；也支持绑定"
+          },
+          {
+            "name": "rotate",
+            "kind": "any",
+            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          },
+          {
+            "name": "rotateX",
+            "kind": "any",
+            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "rotateY",
+            "kind": "any",
+            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -1149,22 +1289,32 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色：颜色/变量/状态绑定对象"
+            "description": "描边色（同 fill 规则），支持状态绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态绑定"
           },
           {
             "name": "strokeDasharray",
-            "kind": "string",
-            "description": "虚线样式，如 \"5 4\""
+            "kind": "any",
+            "description": "虚线样式，如 \"5 4\" 或 \"none\"，也支持绑定"
+          },
+          {
+            "name": "strokeLinecap",
+            "kind": "any",
+            "description": "线端样式 butt/round/square，也支持绑定"
+          },
+          {
+            "name": "strokeLinejoin",
+            "kind": "any",
+            "description": "拐角样式 miter/round/bevel，也支持绑定"
           },
           {
             "name": "opacity",
@@ -1172,14 +1322,39 @@
             "description": "整体透明度 0–1，数字或状态绑定"
           },
           {
+            "name": "fillOpacity",
+            "kind": "any",
+            "description": "填充透明度 0–1，数字或状态绑定"
+          },
+          {
+            "name": "strokeOpacity",
+            "kind": "any",
+            "description": "描边透明度 0–1，数字或状态绑定"
+          },
+          {
             "name": "transform",
-            "kind": "string",
-            "description": "SVG transform，如 \"translate(10,20) rotate(30)\""
+            "kind": "any",
+            "description": "SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 \"translate(10,20) rotate(30)\"；也支持绑定"
+          },
+          {
+            "name": "rotate",
+            "kind": "any",
+            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          },
+          {
+            "name": "rotateX",
+            "kind": "any",
+            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "rotateY",
+            "kind": "any",
+            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
@@ -1197,22 +1372,32 @@
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色：颜色/变量/状态绑定对象"
+            "description": "描边色（同 fill 规则），支持状态绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态绑定"
           },
           {
             "name": "strokeDasharray",
-            "kind": "string",
-            "description": "虚线样式，如 \"5 4\""
+            "kind": "any",
+            "description": "虚线样式，如 \"5 4\" 或 \"none\"，也支持绑定"
+          },
+          {
+            "name": "strokeLinecap",
+            "kind": "any",
+            "description": "线端样式 butt/round/square，也支持绑定"
+          },
+          {
+            "name": "strokeLinejoin",
+            "kind": "any",
+            "description": "拐角样式 miter/round/bevel，也支持绑定"
           },
           {
             "name": "opacity",
@@ -1220,47 +1405,82 @@
             "description": "整体透明度 0–1，数字或状态绑定"
           },
           {
+            "name": "fillOpacity",
+            "kind": "any",
+            "description": "填充透明度 0–1，数字或状态绑定"
+          },
+          {
+            "name": "strokeOpacity",
+            "kind": "any",
+            "description": "描边透明度 0–1，数字或状态绑定"
+          },
+          {
             "name": "transform",
-            "kind": "string",
-            "description": "SVG transform，如 \"translate(10,20) rotate(30)\""
+            "kind": "any",
+            "description": "SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 \"translate(10,20) rotate(30)\"；也支持绑定"
+          },
+          {
+            "name": "rotate",
+            "kind": "any",
+            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          },
+          {
+            "name": "rotateX",
+            "kind": "any",
+            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "rotateY",
+            "kind": "any",
+            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
       {
         "type": "svg-path",
         "category": "SVG 绘图",
-        "description": "任意路径（芯片定位缺口、自定义符号、曲线）",
+        "description": "任意路径（芯片定位缺口、自定义符号、曲线）；d 只允许 SVG path 命令与数字，必须以 M/m 开头",
         "fields": [
           {
             "name": "d",
-            "kind": "string",
-            "description": "SVG path d 属性，如 \"M10 10 H60 V40 Z\"",
+            "kind": "any",
+            "description": "SVG path d 属性（字符串，必须以 M/m 开头，支持状态绑定），如 \"M10 10 H60 V40 Z\"",
             "required": true
           },
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色：颜色/变量/状态绑定对象"
+            "description": "描边色（同 fill 规则），支持状态绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态绑定"
           },
           {
             "name": "strokeDasharray",
-            "kind": "string",
-            "description": "虚线样式，如 \"5 4\""
+            "kind": "any",
+            "description": "虚线样式，如 \"5 4\" 或 \"none\"，也支持绑定"
+          },
+          {
+            "name": "strokeLinecap",
+            "kind": "any",
+            "description": "线端样式 butt/round/square，也支持绑定"
+          },
+          {
+            "name": "strokeLinejoin",
+            "kind": "any",
+            "description": "拐角样式 miter/round/bevel，也支持绑定"
           },
           {
             "name": "opacity",
@@ -1268,82 +1488,117 @@
             "description": "整体透明度 0–1，数字或状态绑定"
           },
           {
+            "name": "fillOpacity",
+            "kind": "any",
+            "description": "填充透明度 0–1，数字或状态绑定"
+          },
+          {
+            "name": "strokeOpacity",
+            "kind": "any",
+            "description": "描边透明度 0–1，数字或状态绑定"
+          },
+          {
             "name": "transform",
-            "kind": "string",
-            "description": "SVG transform，如 \"translate(10,20) rotate(30)\""
+            "kind": "any",
+            "description": "SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 \"translate(10,20) rotate(30)\"；也支持绑定"
+          },
+          {
+            "name": "rotate",
+            "kind": "any",
+            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          },
+          {
+            "name": "rotateX",
+            "kind": "any",
+            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "rotateY",
+            "kind": "any",
+            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
       {
         "type": "svg-text",
         "category": "SVG 绘图",
-        "description": "SVG 图中文字标注；text 支持状态绑定文本",
+        "description": "SVG 图中文字标注；text 支持状态绑定文本；fontFamily 可写字体族或 var(--ui-font-family)",
         "fields": [
           {
             "name": "x",
             "kind": "any",
-            "description": "文字 x"
+            "description": "文字 x（数字或绑定）"
           },
           {
             "name": "y",
             "kind": "any",
-            "description": "文字 y（基线位置）"
+            "description": "文字 y（基线位置，数字或绑定）"
           },
           {
             "name": "text",
             "kind": "text",
-            "description": "文字内容（支持状态绑定对象）",
+            "description": "文字内容（字符串/数字/布尔或状态绑定对象，支持 prefix/suffix）",
             "required": true
           },
           {
             "name": "fontSize",
             "kind": "any",
-            "description": "字号，默认 13"
+            "description": "字号 1–400，默认 13，支持绑定"
           },
           {
             "name": "fontWeight",
             "kind": "any",
-            "description": "字重，如 600 或 \"bold\""
+            "description": "字重 100–900 或 normal/bold/bolder/lighter，支持绑定"
+          },
+          {
+            "name": "fontFamily",
+            "kind": "any",
+            "description": "字体族，如 \"Microsoft YaHei\" 或 var(--ui-font-family)，支持绑定"
           },
           {
             "name": "textAnchor",
-            "kind": "string",
-            "description": "水平对齐：start（默认）/middle/end",
-            "values": [
-              "start",
-              "middle",
-              "end"
-            ]
+            "kind": "any",
+            "description": "水平对齐：start（默认）/middle/end，支持绑定"
           },
           {
             "name": "dominantBaseline",
-            "kind": "string",
-            "description": "垂直对齐，如 middle / central / hanging"
+            "kind": "any",
+            "description": "垂直对齐：auto/alphabetic/middle/central/hanging 等，支持绑定"
           },
           {
             "name": "fill",
             "kind": "any",
-            "description": "填充色：颜色字符串、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
+            "description": "填充色：颜色字符串（#rgb/#rrggbb/#rrggbbaa、rgb()/hsl()、颜色名、none/transparent/currentColor）、var(--ui-*) 变量，或状态绑定对象 { state, true, false } / { state, map }"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "描边色：颜色/变量/状态绑定对象"
+            "description": "描边色（同 fill 规则），支持状态绑定"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽，数字或状态绑定"
+            "description": "线宽 0–100，数字或状态绑定"
           },
           {
             "name": "strokeDasharray",
-            "kind": "string",
-            "description": "虚线样式，如 \"5 4\""
+            "kind": "any",
+            "description": "虚线样式，如 \"5 4\" 或 \"none\"，也支持绑定"
+          },
+          {
+            "name": "strokeLinecap",
+            "kind": "any",
+            "description": "线端样式 butt/round/square，也支持绑定"
+          },
+          {
+            "name": "strokeLinejoin",
+            "kind": "any",
+            "description": "拐角样式 miter/round/bevel，也支持绑定"
           },
           {
             "name": "opacity",
@@ -1351,37 +1606,97 @@
             "description": "整体透明度 0–1，数字或状态绑定"
           },
           {
+            "name": "fillOpacity",
+            "kind": "any",
+            "description": "填充透明度 0–1，数字或状态绑定"
+          },
+          {
+            "name": "strokeOpacity",
+            "kind": "any",
+            "description": "描边透明度 0–1，数字或状态绑定"
+          },
+          {
             "name": "transform",
-            "kind": "string",
-            "description": "SVG transform，如 \"translate(10,20) rotate(30)\""
+            "kind": "any",
+            "description": "SVG transform：只允许 translate/scale/rotate/skewX/skewY/matrix，如 \"translate(10,20) rotate(30)\"；也支持绑定"
+          },
+          {
+            "name": "rotate",
+            "kind": "any",
+            "description": "旋转角度（度，-3600–3600，支持状态绑定）；默认绕图形中心旋转（rect/circle/ellipse/polyline/polygon/line/text/grid/arrow 自动计算中心）"
+          },
+          {
+            "name": "rotateX",
+            "kind": "any",
+            "description": "旋转中心 x（可选，数字或状态绑定；不写时自动取图形中心）"
+          },
+          {
+            "name": "rotateY",
+            "kind": "any",
+            "description": "旋转中心 y（可选，数字或状态绑定；不写时自动取图形中心）"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）"
+            "description": "可选：点击图形执行白名单动作 set/toggle/add/reset（也支持 action）；禁止任意 JS/其他事件"
           }
         ]
       },
       {
         "type": "svg-g",
         "category": "SVG 绘图",
-        "description": "SVG 图形分组：children 放多个 svg-* 图形，可统一 transform/opacity，可整体绑定点击动作",
+        "description": "SVG 图形分组：children 放多个 svg-* 图形，可统一 fill/stroke/strokeWidth/opacity/transform/rotate，可整体绑定点击动作",
         "fields": [
           {
             "name": "children",
             "kind": "nodes",
-            "description": "分组内的 SVG 子节点数组（只能是 svg-* 节点）",
+            "description": "分组内的 SVG 子节点数组（只能是 svg-* 节点或容器内别名）",
             "required": true
           },
           {
-            "name": "transform",
-            "kind": "string",
-            "description": "整组变换，如 \"translate(20,10)\""
+            "name": "fill",
+            "kind": "any",
+            "description": "整组填充色，可绑定"
+          },
+          {
+            "name": "stroke",
+            "kind": "any",
+            "description": "整组描边色，可绑定"
+          },
+          {
+            "name": "strokeWidth",
+            "kind": "any",
+            "description": "整组线宽 0–100，可绑定"
+          },
+          {
+            "name": "strokeDasharray",
+            "kind": "any",
+            "description": "整组虚线样式，如 \"5 4\"，可绑定"
           },
           {
             "name": "opacity",
             "kind": "any",
-            "description": "整组透明度，可绑定"
+            "description": "整组透明度 0–1，可绑定"
+          },
+          {
+            "name": "transform",
+            "kind": "any",
+            "description": "整组变换，如 \"translate(20,10)\"，可绑定"
+          },
+          {
+            "name": "rotate",
+            "kind": "any",
+            "description": "整组旋转角度（度），可绑定"
+          },
+          {
+            "name": "rotateX",
+            "kind": "any",
+            "description": "整组旋转中心 x（可选）"
+          },
+          {
+            "name": "rotateY",
+            "kind": "any",
+            "description": "整组旋转中心 y（可选）"
           },
           {
             "name": "onClick",
@@ -1393,12 +1708,12 @@
       {
         "type": "svg-arrow",
         "category": "SVG 绘图",
-        "description": "便捷箭头组件：从 (x1,y1) 指向 (x2,y2)，自动生成箭头头部；颜色/坐标可绑定状态",
+        "description": "便捷箭头组件：从 (x1,y1) 指向 (x2,y2)，自动生成箭头头部；颜色/坐标/旋转可绑定状态",
         "fields": [
           {
             "name": "x1",
             "kind": "any",
-            "description": "起点 x"
+            "description": "起点 x（数字或绑定）"
           },
           {
             "name": "y1",
@@ -1418,17 +1733,32 @@
           {
             "name": "stroke",
             "kind": "any",
-            "description": "箭头颜色（也可用 color），支持绑定"
+            "description": "箭头颜色（颜色字符串/var(--ui-*)/绑定对象）"
+          },
+          {
+            "name": "color",
+            "kind": "any",
+            "description": "stroke 的别名（箭头颜色）"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "线宽，默认 2"
+            "description": "线宽 0–100，默认 2，可绑定"
+          },
+          {
+            "name": "strokeDasharray",
+            "kind": "any",
+            "description": "虚线样式，如 \"5 4\"，可绑定"
+          },
+          {
+            "name": "opacity",
+            "kind": "any",
+            "description": "透明度 0–1，可绑定"
           },
           {
             "name": "headSize",
             "kind": "any",
-            "description": "箭头头部大小，默认 10"
+            "description": "箭头头部大小 1–200，默认 10，可绑定"
           },
           {
             "name": "dashed",
@@ -1436,26 +1766,41 @@
             "description": "是否虚线（5 4）"
           },
           {
-            "name": "opacity",
+            "name": "transform",
             "kind": "any",
-            "description": "透明度，可绑定"
+            "description": "变换字符串（translate/scale/rotate/skewX/skewY/matrix），可绑定"
+          },
+          {
+            "name": "rotate",
+            "kind": "any",
+            "description": "旋转角度（度），可绑定；默认绕中点旋转"
+          },
+          {
+            "name": "rotateX",
+            "kind": "any",
+            "description": "旋转中心 x（可选）"
+          },
+          {
+            "name": "rotateY",
+            "kind": "any",
+            "description": "旋转中心 y（可选）"
           },
           {
             "name": "onClick",
             "kind": "actions",
-            "description": "可选点击动作"
+            "description": "可选点击动作（白名单 set/toggle/add/reset）"
           }
         ]
       },
       {
         "type": "svg-grid",
         "category": "SVG 绘图",
-        "description": "绘图辅助网格：在 svg 内画竖线/横线背景（不占节点数量），可配合 svg-line/polyline 画波形或坐标图",
+        "description": "绘图辅助网格：在 svg 内画竖线/横线背景，可配合 svg-line/polyline 画波形或坐标图",
         "fields": [
           {
             "name": "x",
             "kind": "any",
-            "description": "网格左上 x，默认 0"
+            "description": "网格左上 x，默认 0（数字或绑定）"
           },
           {
             "name": "y",
@@ -1465,37 +1810,57 @@
           {
             "name": "width",
             "kind": "any",
-            "description": "网格宽度，默认 320"
+            "description": "网格宽度 0–100000，默认 320"
           },
           {
             "name": "height",
             "kind": "any",
-            "description": "网格高度，默认 200"
+            "description": "网格高度 0–100000，默认 200"
           },
           {
             "name": "columns",
             "kind": "any",
-            "description": "列数（1–100，默认 10）"
+            "description": "列数（整数 1–100，默认 10）"
           },
           {
             "name": "rows",
             "kind": "any",
-            "description": "行数（1–100，默认 8）"
+            "description": "行数（整数 1–100，默认 8）"
           },
           {
             "name": "stroke",
             "kind": "any",
-            "description": "网格线颜色，默认 var(--ui-border-strong)"
+            "description": "网格线颜色（颜色/var(--ui-*)/绑定），默认 var(--ui-border-strong)"
           },
           {
             "name": "strokeWidth",
             "kind": "any",
-            "description": "网格线宽，默认 1"
+            "description": "网格线宽 0–100，默认 1"
           },
           {
             "name": "opacity",
             "kind": "any",
-            "description": "网格透明度，默认 0.45"
+            "description": "网格透明度 0–1，默认 0.45"
+          },
+          {
+            "name": "transform",
+            "kind": "any",
+            "description": "网格变换字符串，可绑定"
+          },
+          {
+            "name": "rotate",
+            "kind": "any",
+            "description": "网格旋转角度（度），可绑定"
+          },
+          {
+            "name": "rotateX",
+            "kind": "any",
+            "description": "旋转中心 x（可选）"
+          },
+          {
+            "name": "rotateY",
+            "kind": "any",
+            "description": "旋转中心 y（可选）"
           }
         ]
       }
@@ -1549,7 +1914,7 @@
   },
   "visualTeaching": {
     "principle": "先做教学内容设计，再选实现方式：知识讲解的目标是让读者看懂原理，不要默认生成 card + text + switch + alert 的纯文字控件；交互必须服务于观察原理。",
-    "declarativeScope": "声明式 UI 包含基础 UI/复合节点和 12 种 SVG 基础绘图节点（svg 容器 + svg-rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid），可以画芯片结构、框图、电路和坐标系并用 state 绑定颜色/坐标/显隐/文字；但还没有参数化专业组件（chip/pinout/register/waveform/state-machine 等），也没有脚本、滤镜、逐帧动画。",
+    "declarativeScope": "声明式 UI 包含基础 UI/复合节点和 12 种 SVG 基础绘图节点（svg 容器 + svg-rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid，svg 内也接受无前缀别名 rect/circle/.../text/g/arrow/grid），可以画芯片结构、框图、电路和坐标系并用 state 绑定颜色/坐标/尺寸/透明度/文字/旋转（rotate/rotateX/rotateY）与条件显隐；SVG 属性严格白名单与范围校验，禁止 script/foreignObject/href/style/外部资源和任意事件；但还没有参数化专业组件（chip/pinout/register/waveform/state-machine 等），也没有脚本、滤镜、逐帧动画。",
     "staticVisual": "涉及硬件结构、内部原理、模块关系、数据流向、电路图、框图、流程图时，优先用声明式 svg 节点绘制（可随主题/状态变化、可直接交互）；较复杂的静态插图也可以画成 SVG 文件保存到文档同目录 assets/，正文用 Markdown 图片语法 ![说明](./assets/xxx.svg) 引用；图中标注信号名、元件、方向、单位和状态。",
     "dynamicVisual": "涉及电平变化、时序、通信协议、开关通断、状态切换、引脚复用、寄存器位域等动态原理时，简单场景优先用声明式 svg + 状态绑定（fill/stroke/opacity/坐标/文字/visibleWhen）和图形 onClick 动作（set/toggle/add/reset）；需要复杂动画/Canvas 逐帧/算法仿真时用本地 HTML 沙箱组件：<文档目录>/components/<id>/manifest.json + index.html，内联 SVG/Canvas + 原生 JS 绘制；两者都要让操作直接改变图形本身（线路通断、颜色、电平、波形、数值），而不是只切换说明文字。",
     "combination": "普通正文、表格、代码、公式、声明式 svg、静态 SVG 文件、动态 HTML 沙箱组件、声明式控制面板/Quiz 合理混合；静态图能用声明式 svg 表达就不必做 HTML 动画，避免为了交互而交互。",
@@ -1578,8 +1943,8 @@
   ],
   "usageRules": [
     "先设计教学表达再选实现：知识正文用普通 Markdown（标题/列表/表格/公式/代码/图片/引用），涉及结构、原理、波形、状态变化时必须配可视化，不要默认堆基础控件。",
-    "声明式 UI 现在支持 37 种节点：基础 UI、复合节点（tabs/accordion/table/quiz）和 12 种 SVG 绘图节点（svg / svg-rect / svg-circle / svg-ellipse / svg-line / svg-polyline / svg-polygon / svg-path / svg-text / svg-g / svg-arrow / svg-grid）；简单结构图、电路图、框图、坐标系/波形优先用声明式 svg 节点并绑定 state。",
-    "声明式 svg 只支持白名单 svg-* 节点与属性，不支持脚本、滤镜、marker、逐帧动画或参数化专业组件（chip/register/waveform 等）；复杂静态插图可画成 assets/*.svg 用 Markdown 图片引用，复杂动态仿真用本地 HTML 沙箱组件。",
+    "声明式 UI 现在支持 37 种节点：基础 UI、复合节点（tabs/accordion/table/quiz）和 12 种 SVG 绘图节点（svg / svg-rect / svg-circle / svg-ellipse / svg-line / svg-polyline / svg-polygon / svg-path / svg-text / svg-g / svg-arrow / svg-grid；svg 子节点也接受容器内别名 rect/circle/ellipse/line/polyline/polygon/path/text/g/arrow/grid）；简单结构图、电路图、框图、坐标系/波形优先用声明式 svg 节点并绑定 state，支持坐标/尺寸/颜色/透明度/文字/rotate 旋转与 visibleWhen 条件显隐。",
+    "声明式 svg 只支持白名单 svg-* 节点与属性，属性/范围/动作都严格校验：禁止 script、foreignObject、href、style、url() 外部资源、任意事件属性与 JS 表达式；不支持滤镜、marker、逐帧动画或参数化专业组件（chip/register/waveform 等）。复杂静态插图可画成 assets/*.svg 用 Markdown 图片引用，复杂动态仿真用本地 HTML 沙箱组件。",
     "动态电路、电平/时序/协议、状态切换：简单场景优先用声明式 svg + state 绑定 + 图形 onClick（set/toggle/add/reset）；需要 Canvas 动画/算法仿真时用本地 HTML 沙箱组件：提供完整 components/<id>/manifest.json + index.html，用内联 SVG/Canvas + 原生 JS 实现，并让按钮/开关/滑块直接改变图形（线路/开关/颜色/波形/数值）。",
     "所有按钮/开关/滑块/选择器必须绑定 state、动作或 JS 事件，不要放无功能的装饰按钮；图形应标注信号、电压、单位、方向和状态。",
     "节点、字段、svg-* 子节点名、图标名、组件名必须来自本清单与 icons 文件，不要编造不存在的节点（如 waveform / bitfield / chip）；不确定就查本文件或直接说明不支持。",
